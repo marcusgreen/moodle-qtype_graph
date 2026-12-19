@@ -56,6 +56,7 @@ $string['aiusetext'] = 'Use this question text';
 $string['board'] = 'Board';
 $string['boardtype'] = 'Board type';
 $string['boardtype_cartesian'] = 'Cartesian (x, y)';
+$string['boardtype_numberline'] = 'Number line';
 $string['colour_black'] = 'Black';
 $string['colour_blue'] = 'Blue';
 $string['colour_green'] = 'Green';
@@ -92,6 +93,7 @@ $string['editorcoordhelp'] = 'Type a number, or a variable such as a to tie a co
 $string['editorcurvelater'] = 'Curves are drawn on the student board. Drawing them here comes with the server preview.';
 $string['editordelete'] = 'Delete element';
 $string['editordeleted'] = '{$a} deleted.';
+$string['editorend'] = 'End {$a}';
 $string['editorhelp_select'] = 'Drag points to move them. Choose a tool to add elements, or an element in the list to change it.';
 $string['editorhelp_tool'] = '{$a}: click the board to place. Press Escape to stop.';
 $string['editorhistory'] = 'Undo and redo';
@@ -126,6 +128,11 @@ Interactive kinds:
 * pointset: {"kind": "pointset", "id": "s", "min": 1, "max": 5, "answer": [[0, 0], [1, 2]]}. When min and max differ students can add and remove points.
 * line: {"kind": "line", "id": "l", "style": "line|segment|ray", "start": [[0, 0], [1, 1]], "answer": [[0, -3], [1, -1]]}
 
+On a number line board:
+
+* interval: {"kind": "interval", "id": "i", "label": "I", "answer": [[-2, "open"], [3, "closed"]]}. Each end is "closed" (included), "open" (not included) or "inf" (goes on forever that way). Students click an end to change it.
+* point and pointset work as on other boards, with y = 0. Lines and curves cannot be used.
+
 Fixed kinds:
 
 * function: {"kind": "function", "id": "f", "expr": "a*x^2 + b", "domain": [-5, 5]}
@@ -136,6 +143,7 @@ Points, point sets, lines and fixed points can also have "shape" (circle, square
 Numbers can be expressions that use the question variables. "start" and "answer" are optional; "answer" is the model answer shown in review and must score 100%.';
 $string['entercoordinates'] = 'Enter coordinates as numbers';
 $string['errorboard'] = 'Invalid board setting: {$a}';
+$string['errorelementboard'] = '{$a->kind} {$a->id} cannot be used on a {$a->board} board.';
 $string['errorelementduplicate'] = 'Element id "{$a}" is used more than once.';
 $string['errorelementid'] = 'Element id {$a} must be a lower-case letter followed by up to 15 lower-case letters or digits.';
 $string['errorelementkind'] = 'Unknown element kind {$a}.';
@@ -145,6 +153,7 @@ $string['errorelementxy'] = '{$a} must be a pair [x, y].';
 $string['errorevaluating'] = 'Could not evaluate "{$a->expr}": {$a->error}';
 $string['errorexpressionempty'] = 'Expression is empty.';
 $string['errorfractionsum'] = 'Rule weights must add up to 100%. They add up to {$a}%.';
+$string['errorintervalends'] = '{$a} must be two ends, each [x, "closed"], [x, "open"] or [x, "inf"].';
 $string['errorinvariant'] = 'With variables {$a->vars}: {$a->error}';
 $string['errorjson'] = 'Invalid JSON: {$a}';
 $string['errorlinestyle'] = 'Line {$a} style must be line, segment or ray.';
@@ -161,8 +170,14 @@ $string['errorvariablename'] = 'Line {$a->line}: "{$a->name}" is reserved or alr
 $string['errorvariablesyntax'] = 'Line {$a->line}: cannot understand "{$a->text}".';
 $string['grid'] = 'Show grid';
 $string['handle'] = '{$a->label} point {$a->no}';
+$string['intervalend'] = 'End';
+$string['intervalend_closed'] = 'Included (●)';
+$string['intervalend_inf'] = 'Goes on forever';
+$string['intervalend_open'] = 'Not included (○)';
+$string['intervalendis'] = '{$a->label}: {$a->end}';
 $string['kind_fixedpoint'] = 'Fixed point';
 $string['kind_function'] = 'Curve';
+$string['kind_interval'] = 'Interval';
 $string['kind_line'] = 'Line';
 $string['kind_point'] = 'Point';
 $string['kind_pointset'] = 'Point set';
@@ -171,6 +186,7 @@ $string['mode_answer'] = 'Answer';
 $string['mode_start'] = 'Start';
 $string['mode_try'] = 'Try it';
 $string['nextvariant'] = 'Next variant';
+$string['numberlinevalue'] = 'Value';
 $string['numberofpoints'] = 'Number of points';
 $string['numvariants'] = 'Number of variants';
 $string['pleasecomplete'] = 'Please place every point before submitting.';
@@ -185,6 +201,10 @@ $string['preset_bestfit'] = 'Line of best fit';
 $string['preset_bestfit_desc'] = 'draw a line of best fit through data';
 $string['preset_drawline'] = 'Draw a line';
 $string['preset_drawline_desc'] = 'drag a line onto y = 2x + 1';
+$string['preset_inequality'] = 'Show an inequality';
+$string['preset_inequality_desc'] = 'show −2 < x ≤ 3 on a number line';
+$string['preset_markvalue'] = 'Mark a number';
+$string['preset_markvalue_desc'] = 'put a point on a number line at a value';
 $string['preset_plotline'] = 'Plot a line';
 $string['preset_plotline_desc'] = 'two points anywhere on y = 2x − 3';
 $string['preset_randomline'] = 'Random line';
@@ -218,6 +238,9 @@ $string['ruleconfig_help'] = 'Settings for the rule, as a JSON object. "tol" (to
 * points_all_on: {"element": "s", "expr": "x^2"}
 * point_count: {"element": "s", "min": 2, "max": 3}
 * line_matches: {"element": "l", "slope": 2, "intercept": -3} or {"element": "l", "x": 4} for a vertical line
+* value_at (number line): {"element": "a", "value": 3}
+* values_unordered (number line): {"element": "s", "values": [-2, 3]}
+* interval_matches (number line): {"element": "i", "from": -2, "from_closed": false, "to": 3, "to_closed": true}. Use null for an end that goes on forever, e.g. x > 1 is {"from": 1, "from_closed": false, "to": null}.
 * expression: {"expr": "abs(a_y - 2*a_x + 3) < 0.1"}. Points give a_x, a_y; point sets give s_n, s_x0, s_y0, ...; lines give l_x0 ... l_y1, l_m (slope) and l_c (intercept).';
 $string['rulefailed'] = '{$a}: not met';
 $string['rulefeedback'] = 'Feedback if not met';
@@ -229,12 +252,15 @@ $string['rulepassed'] = '{$a}: met';
 $string['rules'] = 'Marking rules';
 $string['ruletotal'] = 'Total weight of rules: {$a}%';
 $string['ruletype_expression'] = 'Expression is true';
+$string['ruletype_interval_matches'] = 'Interval matches';
 $string['ruletype_line_matches'] = 'Line has equation';
 $string['ruletype_point_at'] = 'Point at position';
 $string['ruletype_point_count'] = 'Number of points';
 $string['ruletype_point_on_function'] = 'Point on curve';
 $string['ruletype_points_all_on'] = 'All points on curve';
 $string['ruletype_points_unordered'] = 'Points match targets (any order)';
+$string['ruletype_value_at'] = 'Point at value';
+$string['ruletype_values_unordered'] = 'Points at values (any order)';
 $string['shape_circle'] = 'Circle';
 $string['shape_cross'] = 'Cross';
 $string['shape_diamond'] = 'Diamond';
@@ -250,6 +276,7 @@ $string['snap_help'] = 'Points snap to multiples of this value. 0 turns snapping
 $string['style_line'] = 'Line';
 $string['style_ray'] = 'Ray';
 $string['style_segment'] = 'Segment';
+$string['suggest_interval_matches'] = '{$a->label} is the interval {$a->points}';
 $string['suggest_line_matches'] = '{$a->label} has slope {$a->m} and y-intercept {$a->c}';
 $string['suggest_line_vertical'] = '{$a->label} is the vertical line x = {$a->x}';
 $string['suggest_point_at'] = '{$a->label} is at ({$a->x}, {$a->y})';
@@ -257,6 +284,8 @@ $string['suggest_point_count'] = '{$a->label} has {$a->n} points';
 $string['suggest_point_on_function'] = '{$a->label} lies on y = {$a->expr} (any point on the curve scores)';
 $string['suggest_points_all_on'] = 'Every point of {$a->label} lies on y = {$a->expr}';
 $string['suggest_points_unordered'] = '{$a->label} has exactly the points {$a->points}, in any order';
+$string['suggest_value_at'] = '{$a->label} is at {$a->x}';
+$string['suggest_values_unordered'] = '{$a->label} has exactly the values {$a->points}, in any order';
 $string['suggestadd'] = 'Add ticked rules';
 $string['suggestadded'] = '{$a} rule(s) added under Marking rules, with the weights shared evenly.';
 $string['suggestalready'] = 'already added';
@@ -265,6 +294,7 @@ $string['suggestnone'] = 'No suggestions yet. Set answers in Answer mode first: 
 $string['suggestnorows'] = 'Not every rule fitted. Press "Blanks for 2 more rules", then add the rest.';
 $string['suggestrules'] = 'Suggest marking rules';
 $string['tool_fixedpoint'] = 'Fixed point';
+$string['tool_interval'] = 'Interval';
 $string['tool_line'] = 'Line';
 $string['tool_point'] = 'Point';
 $string['tool_pointset'] = 'Point set';

@@ -46,6 +46,20 @@ export const tidy = (n) => {
     return Object.is(r, -0) ? 0 : r;
 };
 
+/** Interval end types. */
+const ENDS = ['closed', 'open', 'inf'];
+
+/**
+ * An interval in interval notation, as interval::describe() in PHP, e.g. (−2, 3].
+ *
+ * @param {Array} lo lower end [x, type]
+ * @param {Array} hi upper end [x, type]
+ * @returns {string}
+ */
+export const intervalNotation = (lo, hi) =>
+    (lo[1] === 'inf' ? '(−∞' : (lo[1] === 'closed' ? '[' : '(') + tidy(lo[0])) + ', '
+    + (hi[1] === 'inf' ? '∞)' : tidy(hi[0]) + (hi[1] === 'closed' ? ']' : ')'));
+
 /**
  * Default tolerance, as board::default_tolerance() in PHP.
  *
@@ -116,6 +130,7 @@ export const ruleKey = (type, config) => {
 export const suggestRules = (elements, board) => {
     const tol = defaultTolerance(board);
     const curves = plainCurves(elements);
+    const oned = board.type === 'numberline';
     const suggestions = [];
     const missing = [];
     const add = (element, type, config, string, a, checked) =>
@@ -123,7 +138,40 @@ export const suggestRules = (elements, board) => {
             a: {label: element.label || element.id, ...a}, checked});
 
     elements.forEach((e) => {
-        if (e.kind === 'point') {
+        if (e.kind === 'point' && oned) {
+            if (!isPair(e.answer)) {
+                missing.push(e.id);
+                return;
+            }
+            add(e, 'value_at', {value: tidy(e.answer[0])}, 'suggest_value_at', {x: tidy(e.answer[0])}, true);
+        } else if (e.kind === 'pointset' && oned) {
+            if (!Array.isArray(e.answer) || !e.answer.length || !e.answer.every(isPair)) {
+                missing.push(e.id);
+                return;
+            }
+            const values = e.answer.map(([x]) => tidy(x));
+            add(e, 'values_unordered', {values}, 'suggest_values_unordered', {points: values.join(', ')}, true);
+            add(e, 'point_count', {min: values.length, max: values.length}, 'suggest_point_count', {n: values.length}, false);
+        } else if (e.kind === 'interval') {
+            const ok = Array.isArray(e.answer) && e.answer.length === 2
+                && e.answer.every((end) => Array.isArray(end) && typeof end[0] === 'number' && ENDS.includes(end[1]));
+            if (!ok) {
+                missing.push(e.id);
+                return;
+            }
+            const [lo, hi] = [...e.answer].sort((a, b) => a[0] - b[0]);
+            const config = {
+                from: lo[1] === 'inf' ? null : tidy(lo[0]),
+                to: hi[1] === 'inf' ? null : tidy(hi[0]),
+            };
+            if (config.from !== null) {
+                config.from_closed = lo[1] === 'closed';
+            }
+            if (config.to !== null) {
+                config.to_closed = hi[1] === 'closed';
+            }
+            add(e, 'interval_matches', config, 'suggest_interval_matches', {points: intervalNotation(lo, hi)}, true);
+        } else if (e.kind === 'point') {
             if (!isPair(e.answer)) {
                 missing.push(e.id);
                 return;

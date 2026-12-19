@@ -76,6 +76,19 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_mark(0.5 + 0.5 * (1 - 0.3333333));
     }
 
+    public function test_number_line(): void {
+        $q = test_question_maker::make_question('graph', 'inequality');
+        $this->start_attempt_at_question($q, 'immediatefeedback', 1);
+        $prefix = preg_quote($this->quba->get_field_prefix($this->slot), '/');
+        // Each end has a number box and an end-type list; there is no y column.
+        $this->check_current_output(
+            new \question_pattern_expectation('/<select[^>]*name="' . $prefix . 'i_e0"/'),
+            new \question_no_pattern_expectation('/name="' . $prefix . 'i_y0"/'),
+        );
+        $this->process_submission(['i_x0' => '-2', 'i_e0' => 'open', 'i_x1' => '3', 'i_e1' => 'closed', '-submit' => 1]);
+        $this->check_current_state(question_state::$gradedright);
+    }
+
     public function test_variant_is_used(): void {
         $q = test_question_maker::make_question('graph', 'variant');
         $q->questiontext = 'Plot ({a}, 2).';

@@ -9,6 +9,7 @@ extend it. For what the plugin does from a teacher's point of view, see
 - [Overview](#overview)
 - [Files](#files)
 - [Data model](#data-model)
+- [Boards](#boards)
 - [Elements, rules and the definition](#elements-rules-and-the-definition)
 - [Expressions](#expressions)
 - [Variables and variants](#variables-and-variants)
@@ -69,11 +70,11 @@ renderer.php             qtype_graph_renderer: board + coordinate inputs, feedba
 edit_graph_form.php      qtype_graph_edit_form: board settings, variables, elementsjson, rule rows
 
 classes/local/
-  board.php              board settings: defaults, normalise(), default tolerance
+  board.php              board types and settings: TYPES, KINDS per type, normalise(), default tolerance
   evaluator.php          safe expression parser and evaluator, sampling
   variants.php           variable definitions: parse, generate datasets, {name} substitution
   definition.php         build + validate a question from raw form values (shared)
-  element/               element kinds (point, pointset, line, fixed_function, fixed_point)
+  element/               element kinds (point, pointset, line, interval, fixed_function, fixed_point)
   rule/                  rule types (point_at, point_on_function, points_unordered, ...)
   ai/                    AI backends (core_ai, local_ai_manager) and the drafter
   invalid_config_exception.php, evaluation_exception.php
@@ -127,6 +128,25 @@ Notes:
 - Variants are only regenerated when `variables`, `variantcondition` or
   `numvariants` change, so attempts and statistics keep stable variants.
 
+## Boards
+
+`local\board` holds the board types (`TYPES`: `cartesian`, `numberline`), the
+element kinds each allows (`KINDS`), and `normalise()`. The type travels
+**inside** the board settings as `type`, so everything that gets the board –
+the definition, the preview service, `export_board()`, the JS engine and
+renderer – knows it. The `boardtype` column is the authority when loading
+(older `boardconfig` JSON has no type). `qtype_graph::board_from_form()` adds
+the form's `boardtype` select as `type`.
+
+A number line is a cartesian board with y pinned: `normalise()` sets
+`ymin -1`, `ymax 1`, `ystep 1`, no grid; the engine's `constrain()` keeps
+y at 0; the renderer draws a short plot area (80 units high) with one axis,
+arrows and numbered ticks (`renderNumberLine()`). Points keep `[x, y]` with
+y = 0, so point rules, fields and expression variables are unchanged; the
+coordinate table shows only x, with y as a hidden `0` input so the question
+works without JavaScript. `definition::build()` reports element kinds the
+board doesn't allow (`errorelementboard`).
+
 ## Elements, rules and the definition
 
 ### Elements
@@ -163,6 +183,7 @@ Values and response fields:
 | `point` | `[x, y]` | `{id}_x`, `{id}_y` |
 | `pointset` | list of `[x, y]` | `{id}_n`, `{id}_x0`, `{id}_y0` … up to `max` |
 | `line` | `[[x0, y0], [x1, y1]]` | `{id}_x0`, `{id}_y0`, `{id}_x1`, `{id}_y1` |
+| `interval` (number line) | `lo`, `loclosed`, `hi`, `hiclosed` (`null` = infinite), `ends` | `{id}_x0`, `{id}_e0`, `{id}_x1`, `{id}_e1` (`e` = `closed`/`open`/`inf`) |
 | `function`, `fixedpoint` | – (not interactive) | – |
 
 The same names are the expression variables, so a teacher can write
@@ -284,19 +305,30 @@ model.
 - `items`: one `Item` per interactive element, with `points` (`[x, y]` or
   `null` = in the tray) and `touched`. Fields stay blank until the student
   touches an element, so an untouched question isn't "answered".
-- `move(id, i, x, y)` snaps and clamps to the board, applies `def.lock`
-  (editor axis locks), and for lines puts the other handle on the board.
-  `nudge()`, `add()`, `remove()`, `canAdd()`, `canRemove()`, `centre()`.
+- `move(id, i, x, y)` snaps and clamps to the board (y = 0 on a number
+  line), applies `def.lock` (editor axis locks), and for lines and intervals
+  puts the other handle on the board. Moving an interval end that was `inf`
+  makes it `closed`. `nudge()`, `add()`, `remove()`, `canAdd()`,
+  `canRemove()`, `centre()`.
+- Intervals: `Item.ends` holds each end's type; `cycleEnd(id, i)` steps
+  closed → open → inf and moves an `inf` end to the board edge on its side.
 - `fieldsFor(id)` gives the response fields; names must match the PHP
   element classes.
 
 `amd/src/renderer/svg.js` – `SvgRenderer(container, model, options)`:
 
-- `viewBox` 500 × 500 plot plus a 30 px margin and an optional 50 px tray;
+- `viewBox` 500 × 500 plot (500 × 80 for a number line) plus a 30 px margin
+  and an optional 50 px tray;
   `toPx()` / `toWorld()` convert (via `getScreenCTM()`, so CSS scaling is
   fine). Curves and lines are clipped to the plot area.
-- Static layer: grid, axes, ticks, a single `0` at the origin, fixed curves
-  and points, `ghosts` (faint) and `models` (review overlay).
+- Static layer: `renderAxes()` (grid, axes, ticks, a single `0` at the
+  origin) or `renderNumberLine()`, then fixed curves and points, `ghosts`
+  (faint) and `models` (review overlay).
+- Intervals: `drawIntervalBar()` draws the bar and arrows for infinite ends;
+  end handles are filled (closed), hollow (`qtype_graph-open`) or arrows
+  (`infleft`/`infright` markers). A click without a drag, or Enter/Space on a
+  placed end, calls `cycleEnd()` and `endChanged()`, which announces the new
+  end type from `options.strings.ends`.
 - Markers: the exported `marker(parent, shape, cx, cy, r, cls)` draws every
   point-like thing (handles, fixed points, ghosts, model answers) in the
   element's shape. `SIZES` maps `small/medium/large` to radii 4/6/9 (handles
@@ -328,7 +360,7 @@ list from `elementsjson`; every change goes back to the textarea at once
 
 | Concern | Where |
 |---------|-------|
-| Tools (choose then click), modes Start / Answer / Try it | `setTool()`, `setMode()`, `boardClick()` |
+| Tools (choose then click), modes Start / Answer / Try it | `setTool()`, `setMode()`, `boardClick()`; `BOARD_TOOLS` lists the tools per board type (must match `board::KINDS`) |
 | Which positions a mode shows | `boardDefs()`: `start` or `answer` per element, other mode as ghosts |
 | Values from variables | `lockedShapes()` (fully locked), `axisLock()` (one coordinate locked, drag the other) |
 | Writing drags back | `moved()` keeps expression strings on locked axes |
@@ -457,10 +489,20 @@ first when needed.
 
 ### A new board type
 
-`board::TYPES` and `board::normalise()` hold the settings. The renderer's
-`renderStatic()` draws axes; a number line or bar board would add a
-`renderStatic` branch (or a renderer class) and possibly new element kinds.
-See phase 2 in [PLAN.md](../PLAN.md).
+The number line (B1 in [PLAN.md](../PLAN.md)) is the worked example:
+
+1. `board::TYPES`, `board::KINDS` (allowed element kinds) and any fixed
+   settings in `board::normalise()`; string `boardtype_…`.
+2. Engine: anything special about positions in `Model.constrain()`.
+3. Renderer: a `render…()` method chosen in `renderStatic()`, and the plot
+   height in the constructor if it isn't square.
+4. Renderer PHP: `element_context()` for the coordinate table (which columns
+   the board needs).
+5. New element kinds and rules it needs (see the two sections above).
+6. Editor: `BOARD_TOOLS`, `readBoard()` for its settings, suggestions in
+   `suggest.js`, templates in `presets.js` (with a `board` entry).
+7. The AI prompt in `drafter::prompt()`, docs, PHPUnit (a helper question with
+   a `board`), and a Playwright check like `tools/b1check.js`.
 
 ## Building and testing
 
@@ -495,6 +537,7 @@ node tools/e3check.js <questionid> <cmid>     # preview, variants, Try it (varia
 node tools/e4check.js <categoryid> <cmid>     # templates, undo, axis locks (new question)
 node tools/e5check.js <categoryid> <cmid>     # AI drafting: one real AI request
 node tools/lookcheck.js <categoryid> <cmid>   # marker shapes, colours, sizes (new question)
+node tools/b1check.js <categoryid> <cmid>     # number line: editor, Try it, save, student view (saves a question)
 node tools/quizcheck.js <quizcmid> ['{"field": "value"}']
 node tools/docshots.js <questionid> <categoryid> <cmid>   # screenshots for userdocs
 php tools/samples.php <courseid> <qbankid> [examples|easy]  # sample questions + quiz
@@ -535,6 +578,9 @@ Things that have bitten this plugin, so they don't again:
   attributes lose to stylesheet rules, so element colours go in `style`.
   CSS for a combination (e.g. a cross that is also a model-answer marker)
   needs its own rule, or the more general rule's colour shows through.
+- **Send the board type everywhere the board goes.** The preview request
+  once left out `type`, so the server checked a number line as a cartesian
+  board and rejected its intervals.
 - **Field names are an API.** PHP `element::response_fields()`, JS
   `Item.fieldNames()`/`toFields()` and expression variable names must agree;
   changing them breaks saved attempts.

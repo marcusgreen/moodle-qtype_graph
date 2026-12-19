@@ -93,6 +93,18 @@ final class questiontype_test extends \advanced_testcase {
         );
     }
 
+    public function test_number_line_save_and_load(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $saved = $this->create('inequality');
+        $this->assertSame('numberline', $DB->get_field('qtype_graph_options', 'boardtype', ['questionid' => $saved->id]));
+        $q = question_bank::load_question($saved->id);
+        $this->assertSame('numberline', $q->board['type']);
+        $this->assertEquals(-5, $q->board['xmin']);
+        $this->assertSame('interval', $q->elements['i']->kind());
+    }
+
     public function test_delete(): void {
         global $DB;
         $this->resetAfterTest();

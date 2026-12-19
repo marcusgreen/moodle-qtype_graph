@@ -40,6 +40,9 @@ abstract class rule {
         'point_count' => point_count::class,
         'line_matches' => line_matches::class,
         'expression' => expression::class,
+        'value_at' => value_at::class,
+        'values_unordered' => values_unordered::class,
+        'interval_matches' => interval_matches::class,
     ];
 
     /** @var array the rule configuration. */

@@ -21,16 +21,51 @@ Example problems:
 
 ## 2. Graph types (board types)
 
-Pluggable via `classes/board/` — each type defines axes/coordinate system, rendering
-hints, and which element kinds it allows.
+A board type is an entry in `board::TYPES`: its settings (`board::normalise()`),
+its drawing (a branch of the SVG renderer's static layer), the element kinds it
+allows, and the rules that suit it. The board model, dragging, keyboard, tray,
+coordinate table, editor and preview carry over. The board's `type` travels
+inside the board settings, so every layer (form, definition, preview, engine,
+renderer) knows it.
 
-| Type | Phase | Notes |
-|------|-------|-------|
-| `cartesian` | 1 | x/y axes, grid, ranges, steps, snap. Core of plugin. |
-| `numberline` | 2 | 1-D; points, intervals with open/closed ends. |
-| `bar` | 2 | Categories on x, draggable bar heights (histogram variant later). |
-| `scatter` | 2 | Cartesian + fixed data set + line of best fit. |
-| `polar` / `vector` | 3 | Optional; vectors as draggable tail/head. |
+| Step | Board | Students… | Needs | Status |
+|------|-------|-----------|-------|--------|
+| – | `cartesian` | drag points, sets, lines | – | done |
+| **B1** | `numberline` | mark values, set intervals with open/closed/infinite ends | 1-D board, interval element, value/interval rules | **done** (tools/b1check.js, 15 checks) |
+| B2 | `bar` (and histogram) | drag bar tops to heights | bar element, bar-height rule, category labels | planned |
+| B3 | cartesian options: labelled x-axis, map grid (A–J × 1–10), log axes, fraction steps | plot on different axes | axis label lists, log transform | planned |
+| B4 | statistics: dot plot, box plot | stack dots; drag five-number summary | dot-stack and box elements | planned |
+| B5 | `polar`, unit circle | place (r, θ), drag to an angle | polar transform, angle rules | later |
+| B6 | transformations, inequality regions | move a shape's vertices; shade regions | polygon element, image/region rules | later |
+| B7 | pie chart, protractor, vectors | drag sectors, rays, arrows | circular boards, sector/vector elements | later |
+| – | constructions | geometric constructions | JSXGraph renderer | later |
+
+Order: B1 number line (planned since phase 1, broad demand), B2 bar chart,
+B3 cheap axis options for primary and data handling, then B4–B7 by audience.
+
+### B1: number line design
+
+- **Board:** `type: numberline`; uses `xmin`, `xmax`, `xstep`, `snap`,
+  `xlabel`; y is fixed at 0. Drawn as one horizontal line with arrows at both
+  ends, ticks every `xstep` with numbers, and a short plot area (no grid).
+- **Elements allowed:** `point`, `pointset`, `fixedpoint`, and new
+  `interval`. Not allowed: `line`, `function` (the definition reports it).
+- **Points** keep their `[x, y]` form with y = 0, so existing rules and
+  fields work; the coordinate table shows only x (y is a hidden 0).
+- **Interval element:** two ends, each `[x, end]` with `end` = `closed` (●),
+  `open` (○) or `inf` (arrow to ±∞ on that side). Fields `{id}_x0`, `{id}_e0`,
+  `{id}_x1`, `{id}_e1`. The lower of the two ends is the left end whatever
+  order they are dragged into. Students drag ends and click (or press
+  Enter/Space on) an end to cycle closed → open → infinite.
+- **Rules:** `value_at` (a point's value), `values_unordered` (a set's values,
+  any order), `interval_matches` (`from`/`to`, `null` for infinite, plus
+  `from_closed`/`to_closed`).
+- **Editor:** board type switch shows the number-line tools (Point, Point
+  set, Interval, Fixed point); clicking an interval end cycles its type in
+  Start and Answer mode; suggestions and templates for number lines
+  ("Mark a number", "Show an inequality").
+- **Elsewhere:** AI drafting prompt learns the number line; docs; PHPUnit
+  for the element, rules and a walkthrough; a Playwright check.
 
 ## 3. Element model
 

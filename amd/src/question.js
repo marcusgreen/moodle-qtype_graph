@@ -59,11 +59,14 @@ export const init = async(containerid) => {
     });
     const readValues = () => Object.fromEntries(Object.entries(inputs).map(([k, input]) => [k, input.value]));
 
-    const [addpoint, removepoint, pointat, draggable] = await getStrings([
+    const [addpoint, removepoint, pointat, draggable, closed, open, inf] = await getStrings([
         {key: 'addpoint', component: 'qtype_graph'},
         {key: 'removepoint', component: 'qtype_graph'},
         {key: 'pointat', component: 'qtype_graph', param: {label: '%L', x: '%X', y: '%Y'}},
         {key: 'draggablepoint', component: 'qtype_graph'},
+        {key: 'intervalend_closed', component: 'qtype_graph'},
+        {key: 'intervalend_open', component: 'qtype_graph'},
+        {key: 'intervalend_inf', component: 'qtype_graph'},
     ]);
 
     const model = new Model(config);
@@ -73,7 +76,7 @@ export const init = async(containerid) => {
     const renderer = new Renderer(container.querySelector('[data-region="board"]'), model, {
         readonly: config.readonly,
         models: config.elements.filter((e) => e.interactive && e.model),
-        strings: {addpoint, removepoint, draggable},
+        strings: {addpoint, removepoint, draggable, ends: {closed, open, inf}},
         describe: (label, x, y) => pointat.replace('%L', label).replace('%X', x).replace('%Y', y),
         announce: (text) => {
             announcer.textContent = text;

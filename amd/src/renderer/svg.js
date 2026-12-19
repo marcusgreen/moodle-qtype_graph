@@ -32,6 +32,9 @@ const SIZE = 500;
 /** Margin round the plot area for tick labels. */
 const MARGIN = 30;
 
+/** Height of the plot area of a number line. */
+const NUMBERLINE_HEIGHT = 80;
+
 /** Height of the tray for unplaced points. */
 const TRAY = 50;
 
@@ -100,6 +103,12 @@ export const marker = (parent, shape, cx, cy, r, cls) => {
             }
             return poly(points);
         }
+        case 'infleft':
+        case 'infright': {
+            // An interval end that goes on forever: an arrowhead pointing off the board.
+            const d = shape === 'infleft' ? -1 : 1;
+            return poly([[d * r * 1.6, 0], [-d * r * 0.6, -r * 1.3], [-d * r * 0.6, r * 1.3]]);
+        }
         case 'cross':
             return el('path', {
                 d: `M${cx - r},${cy - r} L${cx + r},${cy + r} M${cx + r},${cy - r} L${cx - r},${cy + r}`,
@@ -155,10 +164,12 @@ export default class SvgRenderer {
         this.drag = null;
         this.focusKey = null;
         const b = model.board;
+        this.oned = b.type === 'numberline';
+        this.plotH = this.oned ? NUMBERLINE_HEIGHT : SIZE;
         this.scaleX = SIZE / (b.xmax - b.xmin);
-        this.scaleY = SIZE / (b.ymax - b.ymin);
+        this.scaleY = this.plotH / (b.ymax - b.ymin);
         this.hasTray = !options.readonly && [...model.items.values()].some((item) => item.points.some((p) => p === null));
-        const height = SIZE + 2 * MARGIN + (this.hasTray ? TRAY : 0);
+        const height = this.plotH + 2 * MARGIN + (this.hasTray ? TRAY : 0);
         this.svg = el('svg', {
             viewBox: `0 0 ${SIZE + 2 * MARGIN} ${height}`,
             'class': 'qtype_graph-svg',
@@ -231,9 +242,45 @@ export default class SvgRenderer {
      * Grid, axes and fixed elements.
      */
     renderStatic() {
-        const b = this.model.board;
         const g = this.static;
         g.replaceChildren();
+        if (this.oned) {
+            this.renderNumberLine(g);
+        } else {
+            this.renderAxes(g);
+        }
+
+        this.model.fixed.forEach((def) => {
+            if (def.kind === 'function' && def.points) {
+                colourise(this.drawCurve(def.points, g), def.colour, 'stroke');
+            } else if (def.kind === 'fixedline' && def.points) {
+                // Editor only: a line whose ends use variables, drawn but not draggable.
+                this.drawLine(def.style, def.points[0], def.points[1], g, 'qtype_graph-line qtype_graph-locked');
+            } else if (def.kind === 'fixedpoint' && def.at) {
+                const [px, py] = this.toPx(def.at);
+                const r = def.locked ? 6 : SIZES[def.size] || SIZES.small;
+                const m = marker(g, def.shape, px, py, r,
+                    'qtype_graph-fixedpoint' + (def.locked ? ' qtype_graph-locked' : ''));
+                if (!def.locked) {
+                    colourise(m, def.colour, def.shape === 'cross' ? 'stroke' : 'fill');
+                }
+                if (def.label) {
+                    el('text', {x: px + r + 2, y: py - r - 2, 'class': 'qtype_graph-label'}, g).textContent = def.label;
+                }
+            }
+        });
+
+        (this.options.ghosts || []).forEach((def) => this.drawModel(def, g, 'qtype_graph-ghost'));
+        (this.options.models || []).forEach((def) => this.drawModel(def, g));
+    }
+
+    /**
+     * Grid and axes of a cartesian board.
+     *
+     * @param {SVGElement} g
+     */
+    renderAxes(g) {
+        const b = this.model.board;
         const [left, top] = this.toPx([b.xmin, b.ymax]);
         const [right, bottom] = this.toPx([b.xmax, b.ymin]);
         el('rect', {x: left, y: top, width: right - left, height: bottom - top, 'class': 'qtype_graph-plot'}, g);
@@ -276,29 +323,55 @@ export default class SvgRenderer {
         }
         el('text', {x: right, y: aypx - 6, 'class': 'qtype_graph-axislabel', 'text-anchor': 'end'}, g).textContent = b.xlabel;
         el('text', {x: axpx + 6, y: top + 12, 'class': 'qtype_graph-axislabel'}, g).textContent = b.ylabel;
+    }
 
-        this.model.fixed.forEach((def) => {
-            if (def.kind === 'function' && def.points) {
-                colourise(this.drawCurve(def.points, g), def.colour, 'stroke');
-            } else if (def.kind === 'fixedline' && def.points) {
-                // Editor only: a line whose ends use variables, drawn but not draggable.
-                this.drawLine(def.style, def.points[0], def.points[1], g, 'qtype_graph-line qtype_graph-locked');
-            } else if (def.kind === 'fixedpoint' && def.at) {
-                const [px, py] = this.toPx(def.at);
-                const r = def.locked ? 6 : SIZES[def.size] || SIZES.small;
-                const m = marker(g, def.shape, px, py, r,
-                    'qtype_graph-fixedpoint' + (def.locked ? ' qtype_graph-locked' : ''));
-                if (!def.locked) {
-                    colourise(m, def.colour, def.shape === 'cross' ? 'stroke' : 'fill');
-                }
-                if (def.label) {
-                    el('text', {x: px + r + 2, y: py - r - 2, 'class': 'qtype_graph-label'}, g).textContent = def.label;
-                }
-            }
-        });
+    /**
+     * A number line: one axis with arrows at both ends and numbered ticks.
+     *
+     * @param {SVGElement} g
+     */
+    renderNumberLine(g) {
+        const b = this.model.board;
+        const [left, y0] = this.toPx([b.xmin, 0]);
+        const [right] = this.toPx([b.xmax, 0]);
+        el('line', {x1: left - 14, y1: y0, x2: right + 14, y2: y0, 'class': 'qtype_graph-axis'}, g);
+        el('path', {d: `M${left - 22},${y0} l10,-6 l0,12 Z`, 'class': 'qtype_graph-arrow'}, g);
+        el('path', {d: `M${right + 22},${y0} l-10,-6 l0,12 Z`, 'class': 'qtype_graph-arrow'}, g);
+        for (let x = Math.ceil(b.xmin / b.xstep) * b.xstep; x <= b.xmax + 1e-9; x += b.xstep) {
+            const [px] = this.toPx([x, 0]);
+            el('line', {x1: px, y1: y0 - 7, x2: px, y2: y0 + 7, 'class': 'qtype_graph-axis'}, g);
+            el('text', {x: px, y: y0 + 24, 'class': 'qtype_graph-tick', 'text-anchor': 'middle'}, g)
+                .textContent = fmt(Math.abs(x) < 1e-9 ? 0 : x);
+        }
+        if (b.xlabel) {
+            el('text', {x: right + 20, y: y0 - 12, 'class': 'qtype_graph-axislabel', 'text-anchor': 'end'}, g)
+                .textContent = b.xlabel;
+        }
+    }
 
-        (this.options.ghosts || []).forEach((def) => this.drawModel(def, g, 'qtype_graph-ghost'));
-        (this.options.models || []).forEach((def) => this.drawModel(def, g));
+    /**
+     * The bar of an interval, with arrows for ends that go on forever.
+     *
+     * @param {Array} ends [[x, type], [x, type]]
+     * @param {SVGElement} g
+     * @param {string} cls
+     * @returns {SVGElement} the bar
+     */
+    drawIntervalBar(ends, g, cls) {
+        const b = this.model.board;
+        const [lo, hi] = [...ends].sort((a, c) => a[0] - c[0]);
+        const from = lo[1] === 'inf' ? b.xmin : lo[0];
+        const to = hi[1] === 'inf' ? b.xmax : hi[0];
+        const [x1, y] = this.toPx([from, 0]);
+        const [x2] = this.toPx([to, 0]);
+        const bar = el('line', {x1, y1: y, x2, y2: y, 'class': cls}, g);
+        if (lo[1] === 'inf') {
+            marker(g, 'infleft', x1, y, 6, cls + ' qtype_graph-intervalarrow');
+        }
+        if (hi[1] === 'inf') {
+            marker(g, 'infright', x2, y, 6, cls + ' qtype_graph-intervalarrow');
+        }
+        return bar;
     }
 
     /**
@@ -334,6 +407,15 @@ export default class SvgRenderer {
      */
     drawModel(def, g, cls = 'qtype_graph-model') {
         if (!def.model) {
+            return;
+        }
+        if (def.kind === 'interval') {
+            const ends = def.model.ends || def.model;
+            this.drawIntervalBar(ends, g, cls);
+            ends.filter(([, end]) => end !== 'inf').forEach(([x]) => {
+                const [px, py] = this.toPx([x, 0]);
+                marker(g, 'circle', px, py, 8, cls);
+            });
             return;
         }
         const points = (def.kind === 'point' ? [def.model] : def.model).filter((p) => p);
@@ -386,7 +468,7 @@ export default class SvgRenderer {
             this.clip = `qtype_graph-clip-${Math.random().toString(36).slice(2)}`;
             const defs = el('defs', {}, this.svg);
             const cp = el('clipPath', {id: this.clip}, defs);
-            el('rect', {x: MARGIN, y: MARGIN, width: SIZE, height: SIZE}, cp);
+            el('rect', {x: MARGIN, y: MARGIN, width: SIZE, height: this.plotH}, cp);
         }
         return this.clip;
     }
@@ -398,11 +480,15 @@ export default class SvgRenderer {
         const g = this.dynamic;
         g.replaceChildren();
         let trayx = MARGIN + 20;
-        const trayy = SIZE + 2 * MARGIN + TRAY / 2;
+        const trayy = this.plotH + 2 * MARGIN + TRAY / 2;
         this.model.items.forEach((item, id) => {
             const def = item.def;
             if (def.kind === 'line' && item.points[0] && item.points[1]) {
                 colourise(this.drawLine(def.style, item.points[0], item.points[1], g, 'qtype_graph-line'), def.colour, 'stroke');
+            }
+            if (def.kind === 'interval' && item.points[0] && item.points[1]) {
+                const ends = item.points.map((p, i) => [p[0], item.ends[i]]);
+                colourise(this.drawIntervalBar(ends, g, 'qtype_graph-interval'), def.colour, 'stroke');
             }
             if (def.lock && item.points[0]) {
                 // Guide along the axis the point can still move on.
@@ -459,13 +545,27 @@ export default class SvgRenderer {
         }, g);
         const r = SIZES[def.size] || SIZES.medium;
         el('circle', {r: Math.max(14, r + 7), 'class': 'qtype_graph-hit'}, h);
-        const m = marker(h, def.shape, 0, 0, r, 'qtype_graph-point');
+        // Interval ends: filled (included), hollow (not included) or an arrow (goes on forever).
+        const end = item.ends && p ? item.ends[i] : null;
+        let shape = def.shape;
+        let cls = 'qtype_graph-point';
+        if (end === 'inf') {
+            const other = item.points[1 - i];
+            shape = other && p[0] > other[0] ? 'infright' : 'infleft';
+        } else if (end === 'open') {
+            shape = 'circle';
+            cls += ' qtype_graph-open';
+        } else if (end === 'closed') {
+            shape = 'circle';
+        }
+        const m = marker(h, shape, 0, 0, r, cls);
         // The selected item keeps the stylesheet's highlight colour; tray points are hollow.
         if (this.options.selected !== id) {
-            colourise(m, def.colour, def.shape === 'cross' || !p ? 'stroke' : 'fill');
+            colourise(m, def.colour, shape === 'cross' || !p || end === 'open' ? 'stroke' : 'fill');
         }
         el('text', {x: r + 3, y: -r - 3, 'class': 'qtype_graph-label'}, h).textContent = label;
-        h.setAttribute('aria-label', p ? this.options.describe(label, p[0], p[1]) : label);
+        const endText = end && this.options.strings.ends ? `, ${this.options.strings.ends[end]}` : '';
+        h.setAttribute('aria-label', p ? this.options.describe(label, p[0], p[1]) + endText : label);
         if (this.options.readonly) {
             h.setAttribute('role', 'img');
             return;
@@ -508,6 +608,10 @@ export default class SvgRenderer {
             const item = this.model.items.get(id);
             if (!item.points[i]) {
                 changed = this.model.move(id, i, ...this.model.centre());
+            } else if (item.ends) {
+                e.preventDefault();
+                this.endChanged(id, i, this.model.cycleEnd(id, i));
+                return;
             }
         } else if (e.key === 'Delete' || e.key === 'Backspace') {
             changed = this.model.remove(id, i);
@@ -561,6 +665,11 @@ export default class SvgRenderer {
         }
         const {id, i, moved} = this.drag;
         this.drag = null;
+        const item = this.model.items.get(id);
+        if (!moved && item.ends && item.points[i]) {
+            this.endChanged(id, i, this.model.cycleEnd(id, i));
+            return;
+        }
         if (moved) {
             // Swallow the click that ends a drag, but only that one.
             this.justDragged = true;
@@ -586,6 +695,25 @@ export default class SvgRenderer {
             const label = item.def.kind === 'point' ? (item.def.label || id) : `${item.def.label || id}${i + 1}`;
             this.options.announce(this.options.describe(label, p[0], p[1]));
         }
+    }
+
+    /**
+     * Redraw and report a changed interval end.
+     *
+     * @param {string} id
+     * @param {number} i
+     * @param {string|null} end the new end type
+     */
+    endChanged(id, i, end) {
+        if (!end) {
+            return;
+        }
+        this.focusKey = `${id}:${i}`;
+        this.renderDynamic();
+        this.options.onChange(id);
+        const def = this.model.items.get(id).def;
+        const names = this.options.strings.ends || {};
+        this.options.announce(`${def.label || id}${i + 1}: ${names[end] || end}`);
     }
 
     /**

@@ -252,7 +252,7 @@ The teacher's description of the question:
 The JSON object:
 {
   "questiontext": "HTML shown to students, e.g. <p>Plot ...</p>. Write {name} to show a variable's value.",
-  "board": {"xmin": -10, "xmax": 10, "ymin": -10, "ymax": 10, "xstep": 1, "ystep": 1, "snap": 1},
+  "board": {"type": "cartesian", "xmin": -10, "xmax": 10, "ymin": -10, "ymax": 10, "xstep": 1, "ystep": 1, "snap": 1},
   "variables": "one definition per line, or an empty string",
   "numvariants": 1,
   "elements": [],
@@ -271,6 +271,15 @@ Labels are short capitals.
   A curve y = f(x) shown to students.
 - {"kind": "fixedpoint", "id": "q1", "at": [x, y]}
   A point students cannot move, e.g. a data point.
+
+Number lines: for values and inequalities in one dimension use "type": "numberline" (only xmin, xmax,
+xstep, snap and xlabel matter). Then points are [x, 0], lines and functions cannot be used, and:
+- {"kind": "interval", "id": "i", "label": "I", "start": [[0, "closed"], [1, "closed"]], "answer": [[-2, "open"], [3, "closed"]]}
+  An interval; each end is "closed" (included), "open" (not included) or "inf" (goes on forever that way).
+- value_at: {"element": "a", "value": 2.5}  a point is at this value.
+- values_unordered: {"element": "s", "values": [-2, 3]}  a point set has exactly these values.
+- interval_matches: {"element": "i", "from": -2, "from_closed": false, "to": 3, "to_closed": true}
+  use null for an end that goes on forever, e.g. x > 1 is {"from": 1, "from_closed": false, "to": null}.
 
 Rules. "config" names the element it checks with "element", except expression rules.
 - point_at: {"element": "a", "x": 2, "y": 1}  the point is at this position.

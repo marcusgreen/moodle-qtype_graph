@@ -7,15 +7,16 @@ y = 2x − 3" or "this line has slope 2". Any answer that meets the rules scores
 not just one position you had in mind. Questions can have **random variants**,
 so each student can get different numbers.
 
-> Status: alpha (version 0.1). The cartesian (x, y) board is available now.
-> Number lines, bar charts, sliders and more are planned; see
-> [PLAN.md](../PLAN.md).
+> Status: alpha (version 0.1). Two boards are available: the cartesian
+> (x, y) board and the number line. Bar charts, statistics boards and more are
+> planned; see [PLAN.md](../PLAN.md).
 
 ## Contents
 
 - [What students see](#what-students-see)
 - [Creating a question](#creating-a-question)
   - [Board settings](#board-settings)
+  - [Number lines](#number-lines)
   - [The board editor](#the-board-editor)
   - [Marking rules](#marking-rules)
   - [Variables and variants](#variables-and-variants)
@@ -84,13 +85,54 @@ sections.
 
 | Setting | Meaning |
 |---------|---------|
-| Board type | Cartesian (x, y). More types will come later. |
+| Board type | **Cartesian (x, y)** or **Number line** (see [Number lines](#number-lines)). |
 | x/y minimum, maximum | The range shown. |
 | x/y grid step | Spacing of grid lines and axis numbers. |
 | Snap step | Points snap to multiples of this. 0 turns snapping off. Also sets the default marking tolerance (half the snap step). |
 | x/y-axis label | Labels on the axes. |
 | Show grid | Draw grid lines. |
 | Renderer | How the board is drawn. SVG is the only one so far; JSXGraph is planned and falls back to SVG for now. |
+
+### Number lines
+
+Choose **Number line** as the board type for values and inequalities in one
+dimension. Only the x settings are used (x minimum, x maximum, x grid step,
+snap step and x-axis label); the line is drawn with arrows at both ends and a
+number at every grid step.
+
+![A number line question showing −2 < x ≤ 3, answered with the coordinate table](images/numberline-student.png)
+
+On a number line students can be given:
+
+- **points** to place at a value, and **point sets** (e.g. "mark all whole
+  numbers between −2 and 1");
+- **intervals**, for inequalities. An interval has two ends. Students drag
+  each end into place and **click it** (or press **Enter**) to change it:
+  **included** ● → **not included** ○ → **goes on forever** (an arrow to that
+  side of the line) → included again. So x > 1 is an open end at 1 and an
+  end that goes on forever to the right;
+- **fixed points** for reference.
+
+Lines and curves can't be used on a number line. Under the line, the
+coordinate table has a **Value** box for each point or end, and an **End**
+list for interval ends, so everything can be answered by typing.
+
+Marking rules for number lines:
+
+| Rule | Met when |
+|------|----------|
+| Point at value | a point is at the value (within the tolerance) |
+| Points at values (any order) | a point set has exactly these values |
+| Interval matches | both ends are at the right values and of the right type |
+
+In the editor the toolbar shows the number line tools (Point, Point set,
+**Interval**, Fixed point). The Interval tool takes two clicks, one for each
+end; click an end on the board to change its type, in Start or Answer mode.
+**Suggest marking rules** offers "I is the interval (−2, 3]" and similar. The
+templates **Mark a number** and **Show an inequality** set up number line
+questions in one step.
+
+![An interval in the editor's Answer mode, with its suggested rule](images/numberline-editor.png)
 
 ### The board editor
 
@@ -135,6 +177,8 @@ You then change it to suit your question:
 
 | Template | Students… |
 |----------|-----------|
+| Mark a number | put a point on a number line at a value |
+| Show an inequality | show −2 < x ≤ 3 on a number line |
 | Plot a line | place two points anywhere on y = 2x − 3 |
 | Draw a line | drag a line onto y = 2x + 1 |
 | Mark the roots | mark where y = x² − 4 crosses the x-axis |
@@ -164,7 +208,8 @@ you can place several; press **Escape** to go back to **Select**.
 | Select | Nothing: drag things to move them, choose things to edit them. With a point set selected, a click adds a point to it. |
 | Point | A point students move. |
 | Point set | A set of points. Each click adds one more to the same set. |
-| Line / Segment / Ray | Two clicks: one for each handle. |
+| Line / Segment / Ray | Two clicks: one for each handle. (Cartesian board.) |
+| Interval | Two clicks: one for each end. Click an end to change it. (Number line.) |
 | Fixed point | A point students cannot move, for reference. |
 
 With the keyboard: Tab to the board and press **Enter** to place the chosen
@@ -434,6 +479,9 @@ be expressions using the question variables.
 | `line` | `label`; `style` `line`, `segment` or `ray`; `start`, `answer` [[x0, y0], [x1, y1]] | drag both handles |
 | `function` | `expr` (in x); `domain` [xmin, xmax] (optional) | see a fixed curve |
 | `fixedpoint` | `label`; `at` [x, y] | see a fixed point |
+| `interval` | number line only. `label`; `start`, `answer` [[x0, end], [x1, end]] with end `closed`, `open` or `inf` | drag both ends, click to change them |
+
+On a number line, points are `[x, 0]`, and `line` and `function` can't be used.
 
 Points, point sets, lines and fixed points can also have `shape` (`circle`,
 `square`, `triangle`, `diamond`, `star`, `cross`), `colour` (`red`, `blue`,
@@ -466,6 +514,9 @@ step (or 1% of the x range with snapping off).
 | Number of points (`point_count`) | the set has between min and max points | `{"element": "s", "min": 2, "max": 3}` |
 | Line has equation (`line_matches`) | slope and y-intercept within tol, or vertical at x | `{"element": "l", "slope": 2, "intercept": -3}` or `{"element": "l", "x": 4}` |
 | Expression is true (`expression`) | the expression is not 0 | `{"expr": "abs(a_y - 2*a_x + 3) < 0.1"}` |
+| Point at value (`value_at`) | number line: the point is within tol of the value | `{"element": "a", "value": 2.5}` |
+| Points at values (`values_unordered`) | number line: the set has exactly these values, any order | `{"element": "s", "values": [-2, 3]}` |
+| Interval matches (`interval_matches`) | number line: ends at `from` and `to` (`null` = goes on forever) with the right types | `{"element": "i", "from": -2, "from_closed": false, "to": 3, "to_closed": true}`; x > 1 is `{"element": "i", "from": 1, "from_closed": false, "to": null}` |
 
 In **expression** rules, elements give these variables:
 
@@ -474,6 +525,7 @@ In **expression** rules, elements give these variables:
 | point `a` | `a_x`, `a_y` |
 | point set `s` | `s_n` (number of points), `s_x0`, `s_y0`, `s_x1`, … |
 | line `l` | `l_x0`, `l_y0`, `l_x1`, `l_y1`, `l_m` (slope), `l_c` (y-intercept) |
+| interval `i` | `i_lo`, `i_hi` (finite ends only), `i_loc`, `i_hic` (1 if that end is included) |
 
 An expression rule fails if it uses an element the student has not placed.
 For "clear wrong parts", the elements it uses are worked out from these names.
@@ -538,8 +590,8 @@ Backup and restore copy everything, including the stored variants.
 
 ## Current limits
 
-- Only the cartesian board. Number lines, bar charts, sliders, labels to drag
-  and typed number answers are planned.
+- Two boards: cartesian and number line. Bar charts, statistics boards,
+  polar boards, sliders and labels to drag are planned.
 - No Moodle XML import or export yet.
 - In the Moodle App students answer with the coordinate table only; the
   drawn board is not shown there yet.
@@ -560,6 +612,7 @@ Backup and restore copy everything, including the stored variants.
 | Rule …: must refer to an element id of a suitable kind | The rule's `element` doesn't match an element id, or is the wrong kind (e.g. a point set rule on a point). |
 | Element id … must be a lower-case letter… | Ids are lower case, start with a letter, and have at most 16 letters and digits. |
 | ….shape (or colour, size) must be one of: … | Use one of the listed values, or leave the setting out for the default. |
+| … cannot be used on a … board | Lines and curves need the cartesian board; intervals need a number line. Change the board type or the element. |
 | The JSON … is not valid | Fix the JSON under **Advanced: edit JSON**; the board editor resumes when it is valid. |
 | Please place every point before submitting | Shown to students: every point and set must be placed. |
 | Draft with AI is not shown | AI must be set up for the site (a provider with Generate text), allowed in the course, and "Draft questions with AI" on in the plugin settings. |

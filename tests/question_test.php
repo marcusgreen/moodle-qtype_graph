@@ -47,6 +47,19 @@ final class question_test extends \advanced_testcase {
         );
     }
 
+    public function test_number_line(): void {
+        $q = test_question_maker::make_question('graph', 'inequality');
+        $this->assertSame(['i_x0', 'i_e0', 'i_x1', 'i_e1'], array_keys($q->get_expected_data()));
+        $right = ['i_x0' => '3', 'i_e0' => 'closed', 'i_x1' => '-2', 'i_e1' => 'open'];
+        $this->assertTrue($q->is_complete_response($right));
+        $this->assertEquals(1, $q->grade_response($right)[0]);
+        $this->assertEquals(0, $q->grade_response(['i_e1' => 'closed'] + $right)[0]);
+        $this->assertFalse($q->is_complete_response(['i_x0' => '3', 'i_e0' => 'closed']));
+        $this->assertSame('I (-2, 3]', $q->summarise_response($right));
+        $this->assertEquals(1, $q->grade_response($q->get_correct_response())[0]);
+        $this->assertSame('numberline', $q->export_board(false)['board']['type']);
+    }
+
     public function test_complete_and_gradable(): void {
         $q = test_question_maker::make_question('graph', 'twopoints');
         $this->assertFalse($q->is_gradable_response([]));

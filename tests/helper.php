@@ -40,14 +40,14 @@ require_once($CFG->dirroot . '/question/type/graph/question.php');
 class qtype_graph_test_helper extends question_test_helper {
     #[\Override]
     public function get_test_questions() {
-        return ['twopoints', 'variant', 'roots'];
+        return ['twopoints', 'variant', 'roots', 'inequality'];
     }
 
     /**
      * Elements and rules for each test question.
      *
      * @param string $which test question name.
-     * @return array [elements json list, rules list, variables, numvariants].
+     * @return array [elements json list, rules list, variables, numvariants, board settings].
      */
     protected static function definition(string $which): array {
         switch ($which) {
@@ -87,6 +87,15 @@ class qtype_graph_test_helper extends question_test_helper {
                     '',
                     1,
                 ];
+            case 'inequality':
+                return [
+                    [['kind' => 'interval', 'id' => 'i', 'label' => 'I', 'answer' => [[-2, 'open'], [3, 'closed']]]],
+                    [['type' => 'interval_matches', 'config' => ['element' => 'i', 'from' => -2, 'from_closed' => false,
+                        'to' => 3, 'to_closed' => true], 'fraction' => 1, 'feedback' => 'Show -2 < x <= 3.']],
+                    '',
+                    1,
+                    ['type' => 'numberline', 'xmin' => -5, 'xmax' => 5],
+                ];
         }
         throw new coding_exception('Unknown test question ' . $which);
     }
@@ -99,7 +108,7 @@ class qtype_graph_test_helper extends question_test_helper {
      */
     protected function make(string $which): qtype_graph_question {
         question_bank::load_question_definition_classes('graph');
-        [$elementconfigs, $ruledefs, $variables] = self::definition($which);
+        [$elementconfigs, $ruledefs, $variables, , $board] = self::definition($which) + [4 => []];
         $q = new qtype_graph_question();
         test_question_maker::initialise_a_question($q);
         $q->qtype = question_bank::get_qtype('graph');
@@ -107,7 +116,8 @@ class qtype_graph_test_helper extends question_test_helper {
         $q->questiontext = 'Answer on the graph.';
         $q->generalfeedback = '';
         test_question_maker::set_standard_combined_feedback_fields($q);
-        $q->board = board::normalise([]);
+        $q->board = board::normalise($board);
+        $q->boardtype = $q->board['type'];
         foreach ($elementconfigs as $config) {
             $element = element::create($config);
             $q->elements[$element->id] = $element;
@@ -163,7 +173,7 @@ class qtype_graph_test_helper extends question_test_helper {
      * @return stdClass
      */
     protected static function form_data(string $which): stdClass {
-        [$elementconfigs, $ruledefs, $variables, $numvariants] = self::definition($which);
+        [$elementconfigs, $ruledefs, $variables, $numvariants, $board] = self::definition($which) + [4 => []];
         $form = (object) [
             'name' => 'Graph ' . $which,
             'questiontext' => ['text' => 'Answer on the graph.', 'format' => FORMAT_HTML],
@@ -188,9 +198,10 @@ class qtype_graph_test_helper extends question_test_helper {
             'hintshownumcorrect' => [1, 1],
             'hintclearwrong' => [1, 1],
         ];
-        foreach (board::DEFAULTS as $key => $value) {
+        foreach (array_diff_key($board + board::DEFAULTS, ['type' => 1]) as $key => $value) {
             $form->$key = $value;
         }
+        $form->boardtype = $board['type'] ?? 'cartesian';
         foreach ($ruledefs as $i => $def) {
             $form->ruletype[$i] = $def['type'];
             $form->ruleconfig[$i] = json_encode($def['config']);
@@ -226,5 +237,23 @@ class qtype_graph_test_helper extends question_test_helper {
      */
     public function get_graph_question_form_data_roots(): stdClass {
         return self::form_data('roots');
+    }
+
+    /**
+     * An interval -2 < x <= 3 on a number line.
+     *
+     * @return qtype_graph_question
+     */
+    public function make_graph_question_inequality(): qtype_graph_question {
+        return $this->make('inequality');
+    }
+
+    /**
+     * Form data for the inequality question.
+     *
+     * @return stdClass
+     */
+    public function get_graph_question_form_data_inequality(): stdClass {
+        return self::form_data('inequality');
     }
 }

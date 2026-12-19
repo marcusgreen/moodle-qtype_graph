@@ -37,6 +37,7 @@ abstract class element {
         'line' => line::class,
         'function' => fixed_function::class,
         'fixedpoint' => fixed_point::class,
+        'interval' => interval::class,
     ];
 
     /** Marker shapes. The first is the default. */

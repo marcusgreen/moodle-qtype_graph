@@ -17,8 +17,10 @@
 namespace qtype_graph\local;
 
 /**
- * Board settings. Only the cartesian board exists so far; other board
- * types (number line, bar) arrive in phase 2.
+ * Board settings, including the board type.
+ *
+ * The type travels inside the settings ('type'), so the definition, the
+ * preview, the engine and the renderer all know it. See PLAN.md section 2.
  *
  * @package   qtype_graph
  * @copyright 2026 Marcus Green
@@ -26,10 +28,17 @@ namespace qtype_graph\local;
  */
 class board {
     /** Supported board types. */
-    const TYPES = ['cartesian'];
+    const TYPES = ['cartesian', 'numberline'];
+
+    /** Element kinds each board type allows. */
+    const KINDS = [
+        'cartesian' => ['point', 'pointset', 'line', 'function', 'fixedpoint'],
+        'numberline' => ['point', 'pointset', 'interval', 'fixedpoint'],
+    ];
 
     /** Default settings. */
     const DEFAULTS = [
+        'type' => 'cartesian',
         'xmin' => -10.0,
         'xmax' => 10.0,
         'ymin' => -10.0,
@@ -50,6 +59,13 @@ class board {
      */
     public static function normalise(array $config): array {
         $board = array_intersect_key($config, self::DEFAULTS) + self::DEFAULTS;
+        if (!in_array($board['type'], self::TYPES, true)) {
+            throw new invalid_config_exception('errorboard', 'type');
+        }
+        if ($board['type'] === 'numberline') {
+            // One dimension: y is always 0, drawn in a short band around the line.
+            $board = ['ymin' => -1.0, 'ymax' => 1.0, 'ystep' => 1.0, 'grid' => false] + $board;
+        }
         foreach (['xmin', 'xmax', 'ymin', 'ymax', 'xstep', 'ystep', 'snap'] as $key) {
             if (!is_numeric($board[$key])) {
                 throw new invalid_config_exception('errorboard', $key);

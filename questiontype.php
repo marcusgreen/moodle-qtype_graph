@@ -48,7 +48,7 @@ class qtype_graph extends question_type {
      * @return array
      */
     public static function board_from_form($formdata): array {
-        $config = [];
+        $config = ['type' => $formdata->boardtype ?? 'cartesian'];
         foreach (self::BOARD_FIELDS as $field) {
             if (isset($formdata->$field)) {
                 $config[$field] = $formdata->$field;
@@ -97,8 +97,9 @@ class qtype_graph extends question_type {
             ];
             $options->id = $DB->insert_record('qtype_graph_options', $options);
         }
-        $options->boardtype = $formdata->boardtype ?? 'cartesian';
-        $options->boardconfig = json_encode(board::normalise(self::board_from_form($formdata)));
+        $board = board::normalise(self::board_from_form($formdata));
+        $options->boardtype = $board['type'];
+        $options->boardconfig = json_encode($board);
         $options->renderer = $formdata->renderer ?? '';
         $options->variables = $formdata->variables ?? '';
         $options->variantcondition = $formdata->variantcondition ?? '';
@@ -189,7 +190,9 @@ class qtype_graph extends question_type {
         $options = $questiondata->options;
 
         $question->boardtype = $options->boardtype;
-        $question->board = board::normalise(json_decode($options->boardconfig ?? '', true) ?: []);
+        // The boardtype column is the authority; older configs have no type.
+        $saved = json_decode($options->boardconfig ?? '', true) ?: [];
+        $question->board = board::normalise(['type' => $options->boardtype] + $saved);
         $question->renderer = $options->renderer;
 
         $question->elements = [];

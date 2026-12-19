@@ -113,6 +113,18 @@ class definition {
             $def->errors['elementsjson'] = $e->getMessage();
             return $def;
         }
+        // Each board type allows some element kinds only.
+        $allowed = board::KINDS[$def->board['type'] ?? 'cartesian'] ?? [];
+        foreach ($def->elements as $element) {
+            if ($def->board && !in_array($element->kind(), $allowed, true)) {
+                $def->errors['elementsjson'] = get_string('errorelementboard', 'qtype_graph', (object) [
+                    'id' => $element->id,
+                    'kind' => get_string('kind_' . $element->kind(), 'qtype_graph'),
+                    'board' => get_string('boardtype_' . $def->board['type'], 'qtype_graph'),
+                ]);
+                return $def;
+            }
+        }
         if (!array_filter($def->elements, fn($e) => $e->is_interactive())) {
             $def->errors['elementsjson'] = get_string('errornointeractive', 'qtype_graph');
         }

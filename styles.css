@@ -259,3 +259,35 @@
 .qtype_graph-editor-board .qtype_graph-ghost.qtype_graph-shape-cross {
     stroke: #6a737b;
 }
+
+/* Number lines and intervals. */
+.que.graph .qtype_graph-arrow,
+.qtype_graph-editor-board .qtype_graph-arrow {
+    fill: #343a40;
+}
+
+.que.graph .qtype_graph-interval,
+.qtype_graph-editor-board .qtype_graph-interval {
+    stroke: #c7254e;
+    stroke-width: 5;
+    stroke-linecap: butt;
+}
+
+.que.graph .qtype_graph-intervalarrow.qtype_graph-interval,
+.qtype_graph-editor-board .qtype_graph-intervalarrow.qtype_graph-interval {
+    fill: #c7254e;
+    stroke: none;
+}
+
+.que.graph .qtype_graph-model.qtype_graph-intervalarrow,
+.qtype_graph-editor-board .qtype_graph-model.qtype_graph-intervalarrow,
+.qtype_graph-editor-board .qtype_graph-ghost.qtype_graph-intervalarrow {
+    fill: none;
+}
+
+.que.graph .qtype_graph-handle .qtype_graph-point.qtype_graph-open,
+.qtype_graph-editor-board .qtype_graph-handle .qtype_graph-point.qtype_graph-open {
+    fill: #fff;
+    stroke: #c7254e;
+    stroke-width: 2.5;
+}

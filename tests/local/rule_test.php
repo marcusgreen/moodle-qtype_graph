@@ -19,6 +19,7 @@ namespace qtype_graph\local;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use qtype_graph\local\element\element;
+use qtype_graph\local\element\interval;
 use qtype_graph\local\rule\rule;
 
 /**
@@ -44,6 +45,7 @@ final class rule_test extends \advanced_testcase {
             ['kind' => 'pointset', 'id' => 's', 'min' => 0, 'max' => 5],
             ['kind' => 'line', 'id' => 'l'],
             ['kind' => 'function', 'id' => 'f', 'expr' => 'x^2'],
+            ['kind' => 'interval', 'id' => 'i'],
             ] as $config
         ) {
             $element = element::create($config);
@@ -86,6 +88,21 @@ final class rule_test extends \advanced_testcase {
             'expression pass' => ['expression', ['expr' => 'abs(a_y - 2*a_x + 3) < 0.1'], ['a' => [2, 1]], true],
             'expression fail' => ['expression', ['expr' => 'abs(a_y - 2*a_x + 3) < 0.1'], ['a' => [2, 2]], false],
             'expression missing' => ['expression', ['expr' => 'a_x > 0'], ['a' => null], false],
+            'value_at pass' => ['value_at', ['element' => 'a', 'value' => 3], ['a' => [3.2, 0]], true],
+            'value_at fail' => ['value_at', ['element' => 'a', 'value' => 3], ['a' => [3.4, 0]], false],
+            'values pass' => ['values_unordered', ['element' => 's', 'values' => [-2, 3]], ['s' => [[3, 0], [-2, 0]]], true],
+            'values extra point' => ['values_unordered', ['element' => 's', 'values' => [-2, 3]],
+                ['s' => [[3, 0], [-2, 0], [1, 0]]], false],
+            'interval pass' => ['interval_matches', ['element' => 'i', 'from' => -2, 'from_closed' => false, 'to' => 3,
+                'to_closed' => true], ['i' => interval::to_value([[3, 'closed'], [-2, 'open']])], true],
+            'interval wrong end type' => ['interval_matches', ['element' => 'i', 'from' => -2, 'from_closed' => false,
+                'to' => 3, 'to_closed' => true], ['i' => interval::to_value([[-2, 'closed'], [3, 'closed']])], false],
+            'interval ray pass' => ['interval_matches', ['element' => 'i', 'from' => 1, 'from_closed' => false, 'to' => null],
+                ['i' => interval::to_value([[1, 'open'], [10, 'inf']])], true],
+            'interval ray needs infinity' => ['interval_matches', ['element' => 'i', 'from' => 1, 'from_closed' => false,
+                'to' => null], ['i' => interval::to_value([[1, 'open'], [10, 'closed']])], false],
+            'interval unanswered' => ['interval_matches', ['element' => 'i', 'from' => 1, 'from_closed' => false,
+                'to' => null], ['i' => null], false],
             'expression precedence' => ['expression', ['expr' => 'a_x + a_y > 2 && a_x != 0'], ['a' => [2, 1]], true],
         ];
     }
@@ -123,6 +140,9 @@ final class rule_test extends \advanced_testcase {
             'missing x' => ['point_at', ['element' => 'a', 'y' => 1]],
             'bad expression' => ['expression', ['expr' => '1 +']],
             'no slope' => ['line_matches', ['element' => 'l']],
+            'interval closedness missing' => ['interval_matches', ['element' => 'i', 'from' => 1, 'to' => 2, 'to_closed' => true]],
+            'interval both infinite' => ['interval_matches', ['element' => 'i', 'from' => null, 'to' => null]],
+            'value_at on a set' => ['value_at', ['element' => 's', 'value' => 1]],
         ];
     }
 
@@ -152,6 +172,8 @@ final class rule_test extends \advanced_testcase {
             'set min > max' => [['kind' => 'pointset', 'id' => 's', 'min' => 3, 'max' => 2]],
             'line style' => [['kind' => 'line', 'id' => 'l', 'style' => 'curve']],
             'function expr' => [['kind' => 'function', 'id' => 'f', 'expr' => 'x +']],
+            'interval end type' => [['kind' => 'interval', 'id' => 'i', 'answer' => [[1, 'half'], [2, 'open']]]],
+            'interval one end' => [['kind' => 'interval', 'id' => 'i', 'start' => [[1, 'open']]]],
             'unknown shape' => [['kind' => 'point', 'id' => 'a', 'shape' => 'hexagon']],
             'unknown colour' => [['kind' => 'fixedpoint', 'id' => 'q', 'at' => [1, 1], 'colour' => 'pink']],
             'unknown size' => [['kind' => 'line', 'id' => 'l', 'size' => 'huge']],
@@ -168,6 +190,22 @@ final class rule_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->expectException(invalid_config_exception::class);
         element::create($config);
+    }
+
+    public function test_interval_element(): void {
+        $element = element::create(['kind' => 'interval', 'id' => 'i', 'label' => 'I',
+            'answer' => [[3, 'closed'], ['k', 'open']]]);
+        $ev = new evaluator(['k' => -2]);
+        // The ends are sorted, whatever order they were given in.
+        $value = $element->model_value($ev);
+        $this->assertSame([-2.0, false, 3.0, true], [$value['lo'], $value['loclosed'], $value['hi'], $value['hiclosed']]);
+        $this->assertSame('I (-2, 3]', $element->summarise($value));
+        $response = $element->to_response($value);
+        $this->assertEquals($value, $element->read($response, $ev));
+        $this->assertNull($element->read(['i_x0' => '1', 'i_e0' => 'open', 'i_x1' => '2'], $ev));
+        $ray = interval::to_value([[1, 'closed'], [9, 'inf']]);
+        $this->assertSame('I [1, ∞)', $element->summarise($ray));
+        $this->assertSame(['i_loc' => 1, 'i_hic' => 0, 'i_lo' => 1], $element->expression_vars($ray));
     }
 
     public function test_look_is_exported(): void {

@@ -200,7 +200,8 @@ class qtype_graph_edit_form extends question_edit_form {
         }
         $options = $question->options;
         $question->boardtype = $options->boardtype;
-        foreach (board::normalise(json_decode($options->boardconfig ?? '', true) ?: []) as $key => $value) {
+        $board = board::normalise(['type' => $options->boardtype] + (json_decode($options->boardconfig ?? '', true) ?: []));
+        foreach (array_diff_key($board, ['type' => 1]) as $key => $value) {
             $question->$key = $value;
         }
         $question->renderer = $options->renderer;

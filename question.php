@@ -335,7 +335,7 @@ class qtype_graph_question extends question_graded_automatically_with_countback 
             $elements[] = $data;
         }
         return [
-            'type' => $this->boardtype,
+            'type' => $this->board['type'] ?? $this->boardtype,
             'board' => $this->board,
             'renderer' => $this->renderer ?: (get_config('qtype_graph', 'defaultrenderer') ?: 'svg'),
             'elements' => $elements,

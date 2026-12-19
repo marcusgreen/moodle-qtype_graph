@@ -27,7 +27,8 @@
     * questiontext - formatted question text
     * config - JSON board config for the script
     * readonly - whether inputs are read only
-    * elements - interactive elements, each with label, rows[] and optional count
+    * elements - interactive elements, each with label, rows[] and optional count;
+      oned (number line: rows have x and a hidden y) and hasends (intervals: rows have an end type)
 
     Example context (json):
     {
@@ -65,12 +66,18 @@
             {{/count}}
             <table class="table table-sm w-auto mb-0">
                 <thead>
-                    <tr><th scope="col"></th><th scope="col">x</th><th scope="col">y</th></tr>
+                    <tr>
+                        <th scope="col"></th>
+                        {{#oned}}<th scope="col">{{#str}} numberlinevalue, qtype_graph {{/str}}</th>{{/oned}}
+                        {{^oned}}<th scope="col">x</th><th scope="col">y</th>{{/oned}}
+                        {{#hasends}}<th scope="col">{{#str}} intervalend, qtype_graph {{/str}}</th>{{/hasends}}
+                    </tr>
                 </thead>
                 <tbody>
                 {{#rows}}
                     <tr>
-                        <th scope="row">{{label}}</th>
+                        <th scope="row">{{label}}{{#yhidden}}<input type="hidden" {{^readonly}}name="{{name}}"{{/readonly}}
+                            value="{{value}}" data-field="{{field}}">{{/yhidden}}</th>
                         {{#x}}
                         <td><input type="text" inputmode="decimal" size="6" class="form-control form-control-sm"
                                    id="{{id}}" {{^readonly}}name="{{name}}"{{/readonly}} value="{{value}}" data-field="{{field}}"
@@ -81,6 +88,14 @@
                                    id="{{id}}" {{^readonly}}name="{{name}}"{{/readonly}} value="{{value}}" data-field="{{field}}"
                                    aria-label="{{label}} y" {{#readonly}}readonly{{/readonly}}></td>
                         {{/y}}
+                        {{#end}}
+                        <td><select class="form-select form-select-sm custom-select" id="{{id}}"
+                                    {{^readonly}}name="{{name}}"{{/readonly}} data-field="{{field}}"
+                                    aria-label="{{label}} {{#str}} intervalend, qtype_graph {{/str}}" {{#readonly}}disabled{{/readonly}}>
+                            <option value=""></option>
+                            {{#options}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/options}}
+                        </select></td>
+                        {{/end}}
                     </tr>
                 {{/rows}}
                 </tbody>

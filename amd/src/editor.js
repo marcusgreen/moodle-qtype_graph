@@ -48,9 +48,16 @@ import {getStrings} from 'core/str';
 
 const BOARD_FIELDS = ['xmin', 'xmax', 'ymin', 'ymax', 'xstep', 'ystep', 'snap'];
 /** Form fields undo restores, besides elements and rule rows. */
-const SNAPSHOT_FIELDS = ['variables', 'variantcondition', 'numvariants', ...BOARD_FIELDS, 'xlabel', 'ylabel'];
-const TOOLS = ['select', 'point', 'pointset', 'line', 'segment', 'ray', 'fixedpoint'];
-const KINDS = ['point', 'pointset', 'line', 'fixedpoint', 'function'];
+const SNAPSHOT_FIELDS = ['boardtype', 'variables', 'variantcondition', 'numvariants', ...BOARD_FIELDS, 'xlabel', 'ylabel'];
+const TOOLS = ['select', 'point', 'pointset', 'line', 'segment', 'ray', 'interval', 'fixedpoint'];
+/** Tools each board type offers, matching board::KINDS in PHP. */
+const BOARD_TOOLS = {
+    cartesian: ['select', 'point', 'pointset', 'line', 'segment', 'ray', 'fixedpoint'],
+    numberline: ['select', 'point', 'pointset', 'interval', 'fixedpoint'],
+};
+const KINDS = ['point', 'pointset', 'line', 'fixedpoint', 'function', 'interval'];
+/** Interval end types. */
+const ENDS = ['closed', 'open', 'inf'];
 const STYLES = ['line', 'segment', 'ray'];
 /** Look settings, matching element::SHAPES, COLOURS and SIZES in PHP. */
 const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'cross'];
@@ -80,13 +87,15 @@ const loadStrings = async() => {
         'undo', 'redo', 'undone', 'redone', 'presetreplace', 'presetreplacetitle', 'presetapplied', 'presetuse',
         ...presets.flatMap((p) => [`preset_${p.key}`, `preset_${p.key}_desc`]),
         'aidrafting', 'aidrafted', 'aidraftedproblems', 'aifailed', 'aiusetext', 'aisuggestedtext',
-        'aireplace', 'aireplacetitle', 'aiuse', 'lookdefault',
+        'aireplace', 'aireplacetitle', 'aiuse', 'lookdefault', 'editorend',
+        ...ENDS.map((e) => `intervalend_${e}`),
         ...SHAPES.map((x) => `shape_${x}`), ...COLOURS.map((x) => `colour_${x}`), ...SIZES.map((x) => `size_${x}`),
     ];
     // Strings with several values get {name} placeholders.
     const objectkeys = [
         'suggest_point_on_function', 'suggest_point_at', 'suggest_line_matches', 'suggest_line_vertical',
         'suggest_points_unordered', 'suggest_points_all_on', 'suggest_point_count', 'variantof',
+        'suggest_value_at', 'suggest_values_unordered', 'suggest_interval_matches',
     ];
     const names = ['label', 'expr', 'x', 'y', 'm', 'c', 'points', 'n', 'k'];
     const param = Object.fromEntries(names.map((n) => [n, `{${n}}`]));
@@ -170,7 +179,8 @@ const gridBox = (form) => form.querySelector('input[type="checkbox"][name="grid"
  */
 const readBoard = (form) => {
     const grid = gridBox(form);
-    const board = {grid: grid ? grid.checked : true};
+    const type = form.elements.boardtype ? form.elements.boardtype.value : 'cartesian';
+    const board = {type, grid: grid ? grid.checked : true};
     for (const name of BOARD_FIELDS) {
         const value = Number(form.elements[name]?.value);
         if (!Number.isFinite(value)) {
@@ -180,6 +190,10 @@ const readBoard = (form) => {
     }
     board.xlabel = form.elements.xlabel?.value ?? 'x';
     board.ylabel = form.elements.ylabel?.value ?? 'y';
+    if (type === 'numberline') {
+        // As board::normalise(): one dimension, y fixed at 0.
+        Object.assign(board, {ymin: -1, ymax: 1, ystep: 1, grid: false});
+    }
     if (board.xmin >= board.xmax || board.ymin >= board.ymax || board.xstep <= 0 || board.ystep <= 0 || board.snap < 0) {
         return null;
     }
@@ -300,6 +314,7 @@ class Editor {
             board[name] = value(name);
         });
         board.grid = gridBox(this.form) ? gridBox(this.form).checked : true;
+        board.type = value('boardtype') || 'cartesian';
         const rules = this.rules.rows().filter((r) => r.type.value !== '').map((r) => ({
             index: r.index,
             type: r.type.value,
@@ -477,6 +492,10 @@ class Editor {
         this.form.addEventListener('change', (e) => {
             if (/^rule(type|fraction)\[/.test(e.target.name || '')) {
                 this.schedulePreview();
+            } else if (e.target.name === 'boardtype') {
+                this.setTool('select');
+                this.renderAll();
+                this.schedulePreview();
             }
         });
         this.textarea.addEventListener('input', () => this.schedulePreview());
@@ -551,7 +570,7 @@ class Editor {
                 }
             }
         }
-        const base = {pointset: 's', line: 'l', fixedpoint: 'q', point: 'p'}[kind];
+        const base = {pointset: 's', line: 'l', fixedpoint: 'q', point: 'p', interval: 'i'}[kind];
         for (let n = 1; ; n++) {
             const id = n === 1 ? base : `${base}${n}`;
             if (!used.has(id)) {
@@ -712,6 +731,9 @@ class Editor {
         this.checkpoint();
         const f = this.form.elements;
         const board = JSON.parse(draft.board || '{}');
+        if (f.boardtype) {
+            f.boardtype.value = board.type || 'cartesian';
+        }
         [...BOARD_FIELDS, 'xlabel', 'ylabel'].forEach((name) => {
             if (board[name] !== undefined && f[name]) {
                 f[name].value = board[name];
@@ -816,6 +838,13 @@ class Editor {
         this.selected = null;
         this.variant = 1;
         const f = this.form.elements;
+        const board = {type: 'cartesian', ...(preset.board || {})};
+        Object.entries(board).forEach(([name, value]) => {
+            const field = name === 'type' ? f.boardtype : f[name];
+            if (field) {
+                field.value = value;
+            }
+        });
         if (f.variables) {
             f.variables.value = preset.variables || '';
         }
@@ -887,6 +916,19 @@ class Editor {
                         ghosts.push({kind: 'line', style: e.style || 'line', model: e[other], ...look});
                     }
                     return;
+                case 'interval': {
+                    const endsOk = (v) => v === undefined || (Array.isArray(v) && v.length === 2
+                        && v.every((end) => Array.isArray(end) && isNum(end[0]) && ENDS.includes(end[1])));
+                    if (!endsOk(e[key])) {
+                        locked.add(e.id);
+                        return;
+                    }
+                    elements.push({...base, kind: 'interval', start: e[key] || null});
+                    if (e[other] && endsOk(e[other])) {
+                        ghosts.push({kind: 'interval', model: {ends: e[other]}, ...look});
+                    }
+                    return;
+                }
                 case 'fixedpoint': {
                     const partial = this.mode === 'start' && this.axisLock(e.at, (this.serverById[e.id] || {}).at);
                     if (partial) {
@@ -977,7 +1019,10 @@ class Editor {
      * Toolbar pressed states.
      */
     renderToolbar() {
+        const board = readBoard(this.form);
+        const tools = BOARD_TOOLS[board ? board.type : 'cartesian'] || BOARD_TOOLS.cartesian;
         this.root.querySelectorAll('[data-tool]').forEach((b) => {
+            b.hidden = !tools.includes(b.dataset.tool);
             b.setAttribute('aria-pressed', String(b.dataset.tool === this.tool));
             b.classList.toggle('active', b.dataset.tool === this.tool);
         });
@@ -1019,6 +1064,7 @@ class Editor {
                 removepoint: str('removepoint'),
                 draggable: str('draggablepoint'),
                 board: str('editorboard'),
+                ends: Object.fromEntries(ENDS.map((e) => [e, str(`intervalend_${e}`)])),
             },
             describe: (label, x, y) => `${label} (${x}, ${y})`,
             announce: (text) => this.say(text),
@@ -1048,7 +1094,8 @@ class Editor {
         this.model = this.tryModel;
         this.renderer = new SvgRenderer(this.boardRegion, this.tryModel, {
             readonly: false,
-            strings: {addpoint: str('addpoint'), removepoint: str('removepoint'), draggable: str('draggablepoint')},
+            strings: {addpoint: str('addpoint'), removepoint: str('removepoint'), draggable: str('draggablepoint'),
+                ends: Object.fromEntries(ENDS.map((e) => [e, str(`intervalend_${e}`)]))},
             describe: (label, x, y) => `${label} (${x}, ${y})`,
             announce: (text) => this.say(text),
             onChange: () => {
@@ -1204,7 +1251,8 @@ class Editor {
             expr: e.expr || '',
             varnames: this.variableNames().map((name) => ({name})),
             haslook: e.kind !== undefined,
-            hasshape: e.kind !== 'function',
+            // Interval ends are always drawn as included, not included or arrows.
+            hasshape: e.kind !== 'function' && e.kind !== 'interval',
             shapes: SHAPES.map((value, i) => ({value: i ? value : '', label: str(`shape_${value}`),
                 selected: (e.shape || 'circle') === value})),
             colours: [{value: '', label: str('lookdefault'), selected: !e.colour},
@@ -1274,6 +1322,8 @@ class Editor {
             e[this.key] = points.filter((p) => p);
         } else if (e.kind === 'line') {
             e[this.key] = points;
+        } else if (e.kind === 'interval' && points.every((p) => p)) {
+            e[this.key] = points.map((p, i) => [p[0], item.ends[i]]);
         }
         this.writeJson();
         this.renderPanel();
@@ -1325,7 +1375,8 @@ class Editor {
             }
             case 'line':
             case 'segment':
-            case 'ray': {
+            case 'ray':
+            case 'interval': {
                 if (!this.pending) {
                     this.pending = p;
                     this.say(str('editorlinesecond'));
@@ -1334,6 +1385,14 @@ class Editor {
                 }
                 if (p[0] === this.pending[0] && p[1] === this.pending[1]) {
                     return;
+                }
+                if (this.tool === 'interval') {
+                    const [id, label] = this.newId('interval');
+                    const [a, z] = [this.pending[0], p[0]].sort((u, v) => u - v);
+                    added = {kind: 'interval', id, label, [key]: [[a, 'closed'], [z, 'closed']]};
+                    this.elements.push(added);
+                    this.pending = null;
+                    break;
                 }
                 const [id, label] = this.newId('line');
                 added = {kind: 'line', id, label, style: this.tool, [key]: [this.pending, p]};

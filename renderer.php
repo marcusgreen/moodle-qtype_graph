@@ -83,10 +83,32 @@ class qtype_graph_renderer extends qtype_with_combined_feedback_renderer {
             ];
         };
         $label = $element->display_name();
-        $context = ['id' => $element->id, 'kind' => $element->kind(), 'label' => $label, 'rows' => []];
+        // On a number line there is only x: y is a hidden 0, so the table works without JavaScript.
+        $oned = ($qa->get_question()->board['type'] ?? 'cartesian') === 'numberline';
+        $y = function (string $name) use ($field, $oned): array {
+            $y = $field($name);
+            return $oned ? ['yhidden' => ['value' => $y['value'] === '' ? '0' : $y['value']] + $y] : ['y' => $y];
+        };
+        $context = ['id' => $element->id, 'kind' => $element->kind(), 'label' => $label, 'rows' => [],
+            'oned' => $oned, 'hasends' => $element->kind() === 'interval'];
         switch ($element->kind()) {
             case 'point':
-                $context['rows'][] = ['label' => $label, 'x' => $field($element->id . '_x'), 'y' => $field($element->id . '_y')];
+                $context['rows'][] = ['label' => $label, 'x' => $field($element->id . '_x')] + $y($element->id . '_y');
+                break;
+            case 'interval':
+                foreach ([0, 1] as $i) {
+                    $end = $field($element->id . '_e' . $i);
+                    $end['options'] = array_map(fn($type) => [
+                        'value' => $type,
+                        'label' => get_string('intervalend_' . $type, 'qtype_graph'),
+                        'selected' => $end['value'] === $type,
+                    ], \qtype_graph\local\element\interval::ENDS);
+                    $context['rows'][] = [
+                        'label' => get_string('handle', 'qtype_graph', (object) ['label' => $label, 'no' => $i + 1]),
+                        'x' => $field($element->id . '_x' . $i),
+                        'end' => $end,
+                    ];
+                }
                 break;
             case 'line':
                 foreach ([0, 1] as $i) {
@@ -103,8 +125,7 @@ class qtype_graph_renderer extends qtype_with_combined_feedback_renderer {
                     $context['rows'][] = [
                         'label' => $label . ($i + 1),
                         'x' => $field($element->id . '_x' . $i),
-                        'y' => $field($element->id . '_y' . $i),
-                    ];
+                    ] + $y($element->id . '_y' . $i);
                 }
                 break;
         }

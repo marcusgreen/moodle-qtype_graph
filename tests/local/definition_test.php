@@ -74,6 +74,25 @@ final class definition_test extends \advanced_testcase {
         $this->assertArrayHasKey('ruletype[0]', self::build(['rules' => []])->errors);
     }
 
+    public function test_board_allows_kinds(): void {
+        // A line cannot go on a number line, and an interval needs one.
+        $def = self::build(['board' => ['type' => 'numberline'], 'elements' => json_encode([
+            ['kind' => 'line', 'id' => 'a'],
+        ]), 'rules' => [0 => ['type' => 'line_matches', 'config' => ['element' => 'a', 'x' => 1], 'fraction' => 1]]]);
+        $this->assertArrayHasKey('elementsjson', $def->errors);
+        $def = self::build(['elements' => json_encode([['kind' => 'interval', 'id' => 'a']]),
+            'rules' => [0 => ['type' => 'interval_matches', 'config' => ['element' => 'a', 'from' => 1,
+                'from_closed' => true, 'to' => null], 'fraction' => 1]]]);
+        $this->assertArrayHasKey('elementsjson', $def->errors);
+        $def = self::build(['board' => ['type' => 'numberline'], 'elements' => json_encode([
+            ['kind' => 'interval', 'id' => 'a', 'answer' => [[1, 'closed'], [5, 'inf']]],
+        ]), 'rules' => [0 => ['type' => 'interval_matches', 'config' => ['element' => 'a', 'from' => 1,
+            'from_closed' => true, 'to' => null], 'fraction' => 1]]]);
+        $def->check_variants();
+        $this->assertSame([], $def->errors);
+        $this->assertEquals(1, $def->board['ymax']);
+    }
+
     public function test_model_answer_must_score_full_marks(): void {
         $def = self::build(['elements' => json_encode([['kind' => 'point', 'id' => 'a', 'answer' => [2, 2]]])]);
         $def->check_variants();

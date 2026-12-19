@@ -16,9 +16,10 @@
 /**
  * Starting templates for the board editor (step E4).
  *
- * Each sets the elements, marking rules and, where it uses them, the
- * variables. Names and descriptions are the strings preset_{key} and
- * preset_{key}_desc. Every template's model answer scores 100%.
+ * Each sets the board type (and ranges where it needs them), the elements,
+ * the marking rules and, where it uses them, the variables. Names and
+ * descriptions are the strings preset_{key} and preset_{key}_desc. Every
+ * template's model answer scores 100%.
  *
  * @module     qtype_graph/presets
  * @copyright  2026 Marcus Green
@@ -26,6 +27,26 @@
  */
 
 export default [
+    {
+        key: 'markvalue',
+        board: {type: 'numberline', xmin: -5, xmax: 5, xstep: 1, snap: 0.5, xlabel: ''},
+        elements: [
+            {kind: 'point', id: 'a', label: 'A', answer: [2.5, 0]},
+        ],
+        rules: [
+            {type: 'value_at', config: {element: 'a', value: 2.5}},
+        ],
+    },
+    {
+        key: 'inequality',
+        board: {type: 'numberline', xmin: -5, xmax: 5, xstep: 1, snap: 1, xlabel: 'x'},
+        elements: [
+            {kind: 'interval', id: 'i', label: 'I', start: [[0, 'closed'], [1, 'closed']], answer: [[-2, 'open'], [3, 'closed']]},
+        ],
+        rules: [
+            {type: 'interval_matches', config: {element: 'i', from: -2, from_closed: false, to: 3, to_closed: true}},
+        ],
+    },
     {
         key: 'plotline',
         elements: [

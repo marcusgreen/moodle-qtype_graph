@@ -68,6 +68,10 @@ class Item {
             this.points = [def.start ? [...def.start] : null];
         } else if (def.kind === 'line') {
             this.points = def.start ? def.start.map((p) => [...p]) : [null, null];
+        } else if (def.kind === 'interval') {
+            // Ends are [x, type]; type is closed, open or inf. Positions are [x, 0].
+            this.points = def.start ? def.start.map(([x]) => [x, 0]) : [null, null];
+            this.ends = def.start ? def.start.map(([, end]) => end) : ['closed', 'closed'];
         } else {
             this.points = (def.start || []).map((p) => [...p]);
         }
@@ -92,6 +96,16 @@ class Item {
      * @param {object} fields field => value
      */
     load(fields) {
+        if (this.def.kind === 'interval') {
+            const ends = [0, 1].map((i) => fields[`${this.def.id}_e${i}`]);
+            const xs = [0, 1].map((i) => num(fields[`${this.def.id}_x${i}`]));
+            if (xs.every((x) => x !== null) && ends.every((e) => ['closed', 'open', 'inf'].includes(e))) {
+                this.points = xs.map((x) => [x, 0]);
+                this.ends = ends;
+                this.touched = true;
+            }
+            return;
+        }
         if (this.def.kind === 'pointset') {
             const n = num(fields[`${this.def.id}_n`]);
             if (n === null) {
@@ -128,6 +142,13 @@ class Item {
      */
     toFields() {
         const fields = {};
+        if (this.def.kind === 'interval') {
+            this.points.forEach((p, i) => {
+                fields[`${this.def.id}_x${i}`] = this.touched && p ? String(p[0]) : '';
+                fields[`${this.def.id}_e${i}`] = this.touched && p ? this.ends[i] : '';
+            });
+            return fields;
+        }
         if (this.def.kind === 'pointset') {
             fields[`${this.def.id}_n`] = this.touched ? String(this.points.length) : '';
             for (let i = 0; i < this.def.max; i++) {
@@ -156,6 +177,7 @@ export default class Model {
      */
     constructor(config) {
         this.board = config.board;
+        this.oned = (config.board.type || config.type) === 'numberline';
         this.fixed = config.elements.filter((e) => !e.interactive);
         this.items = new Map();
         config.elements.filter((e) => e.interactive).forEach((e) => this.items.set(e.id, new Item(e)));
@@ -190,7 +212,8 @@ export default class Model {
     constrain(x, y) {
         const b = this.board;
         x = Math.min(b.xmax, Math.max(b.xmin, snap(x, b.snap)));
-        y = Math.min(b.ymax, Math.max(b.ymin, snap(y, b.snap)));
+        // A number line has one dimension.
+        y = this.oned ? 0 : Math.min(b.ymax, Math.max(b.ymin, snap(y, b.snap)));
         return [x, y];
     }
 
@@ -219,7 +242,11 @@ export default class Model {
             return false;
         }
         item.points[i] = p;
-        if (item.def.kind === 'line') {
+        if (item.ends && item.ends[i] === 'inf') {
+            // Dragging an end that went on forever gives it a place again.
+            item.ends[i] = 'closed';
+        }
+        if (item.def.kind === 'line' || item.def.kind === 'interval') {
             // Both handles must be on the board once the line is used.
             const other = 1 - i;
             if (!item.points[other]) {
@@ -256,6 +283,30 @@ export default class Model {
     centre() {
         const b = this.board;
         return this.constrain((b.xmin + b.xmax) / 2, (b.ymin + b.ymax) / 2);
+    }
+
+    /**
+     * Change an interval end to the next type: closed, open, goes on forever.
+     * An end that goes on forever moves to the edge of the board on its side.
+     *
+     * @param {string} id
+     * @param {number} i
+     * @returns {string|null} the new end type, or null if not an interval end
+     */
+    cycleEnd(id, i) {
+        const item = this.items.get(id);
+        if (!item.ends || !item.points[i]) {
+            return null;
+        }
+        const order = ['closed', 'open', 'inf'];
+        item.ends[i] = order[(order.indexOf(item.ends[i]) + 1) % order.length];
+        if (item.ends[i] === 'inf') {
+            const other = item.points[1 - i];
+            const left = other ? item.points[i][0] <= other[0] : true;
+            item.points[i] = [left ? this.board.xmin : this.board.xmax, 0];
+        }
+        item.touched = true;
+        return item.ends[i];
     }
 
     /**
