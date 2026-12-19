@@ -1,0 +1,309 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Board state for graph questions.
+ *
+ * Framework agnostic: no Moodle imports, so the same code can be bundled
+ * for the Moodle App. Field names must match the PHP element classes.
+ *
+ * @module     qtype_graph/engine
+ * @copyright  2026 Marcus Green
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+/**
+ * Round to a multiple of step, avoiding float noise.
+ *
+ * @param {number} value
+ * @param {number} step 0 for no snapping
+ * @returns {number}
+ */
+export const snap = (value, step) => {
+    if (!step) {
+        return Math.round(value * 1e6) / 1e6;
+    }
+    return parseFloat((Math.round(value / step) * step).toFixed(10));
+};
+
+/**
+ * Parse a field value.
+ *
+ * @param {string|undefined} value
+ * @returns {number|null}
+ */
+const num = (value) => {
+    if (value === undefined || value === null || String(value).trim() === '') {
+        return null;
+    }
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+};
+
+/**
+ * One interactive element's state.
+ *
+ * points holds [x, y] or null (in the tray) for each handle.
+ */
+class Item {
+    /**
+     * @param {object} def element definition from the server
+     */
+    constructor(def) {
+        this.def = def;
+        this.touched = false;
+        if (def.kind === 'point') {
+            this.points = [def.start ? [...def.start] : null];
+        } else if (def.kind === 'line') {
+            this.points = def.start ? def.start.map((p) => [...p]) : [null, null];
+        } else {
+            this.points = (def.start || []).map((p) => [...p]);
+        }
+    }
+
+    /**
+     * Response field names for handle i.
+     *
+     * @param {number} i
+     * @returns {string[]} [xfield, yfield]
+     */
+    fieldNames(i) {
+        if (this.def.kind === 'point') {
+            return [`${this.def.id}_x`, `${this.def.id}_y`];
+        }
+        return [`${this.def.id}_x${i}`, `${this.def.id}_y${i}`];
+    }
+
+    /**
+     * Load state from response fields. Untouched fields keep start positions.
+     *
+     * @param {object} fields field => value
+     */
+    load(fields) {
+        if (this.def.kind === 'pointset') {
+            const n = num(fields[`${this.def.id}_n`]);
+            if (n === null) {
+                return;
+            }
+            this.points = [];
+            for (let i = 0; i < Math.min(n, this.def.max); i++) {
+                const [xf, yf] = this.fieldNames(i);
+                const x = num(fields[xf]);
+                const y = num(fields[yf]);
+                if (x !== null && y !== null) {
+                    this.points.push([x, y]);
+                }
+            }
+            this.touched = true;
+            return;
+        }
+        const loaded = this.points.map((p, i) => {
+            const [xf, yf] = this.fieldNames(i);
+            const x = num(fields[xf]);
+            const y = num(fields[yf]);
+            return x === null || y === null ? null : [x, y];
+        });
+        if (loaded.some((p) => p !== null)) {
+            this.points = loaded.map((p, i) => p || this.points[i]);
+            this.touched = true;
+        }
+    }
+
+    /**
+     * Response fields for the current state. Blank until touched.
+     *
+     * @returns {object} field => string
+     */
+    toFields() {
+        const fields = {};
+        if (this.def.kind === 'pointset') {
+            fields[`${this.def.id}_n`] = this.touched ? String(this.points.length) : '';
+            for (let i = 0; i < this.def.max; i++) {
+                const [xf, yf] = this.fieldNames(i);
+                const p = this.touched ? this.points[i] : null;
+                fields[xf] = p ? String(p[0]) : '';
+                fields[yf] = p ? String(p[1]) : '';
+            }
+            return fields;
+        }
+        this.points.forEach((p, i) => {
+            const [xf, yf] = this.fieldNames(i);
+            fields[xf] = this.touched && p ? String(p[0]) : '';
+            fields[yf] = this.touched && p ? String(p[1]) : '';
+        });
+        return fields;
+    }
+}
+
+/**
+ * The board model.
+ */
+export default class Model {
+    /**
+     * @param {object} config from qtype_graph_question::export_board()
+     */
+    constructor(config) {
+        this.board = config.board;
+        this.fixed = config.elements.filter((e) => !e.interactive);
+        this.items = new Map();
+        config.elements.filter((e) => e.interactive).forEach((e) => this.items.set(e.id, new Item(e)));
+    }
+
+    /**
+     * Load all items from response fields.
+     *
+     * @param {object} fields field => value
+     */
+    load(fields) {
+        this.items.forEach((item) => item.load(fields));
+    }
+
+    /**
+     * Fields for one item.
+     *
+     * @param {string} id
+     * @returns {object}
+     */
+    fieldsFor(id) {
+        return this.items.get(id).toFields();
+    }
+
+    /**
+     * Snap and clamp a position to the board.
+     *
+     * @param {number} x
+     * @param {number} y
+     * @returns {number[]}
+     */
+    constrain(x, y) {
+        const b = this.board;
+        x = Math.min(b.xmax, Math.max(b.xmin, snap(x, b.snap)));
+        y = Math.min(b.ymax, Math.max(b.ymin, snap(y, b.snap)));
+        return [x, y];
+    }
+
+    /**
+     * Move handle i of an item.
+     *
+     * @param {string} id
+     * @param {number} i
+     * @param {number} x
+     * @param {number} y
+     * @returns {boolean} whether anything changed
+     */
+    move(id, i, x, y) {
+        const item = this.items.get(id);
+        const p = this.constrain(x, y);
+        const old = item.points[i];
+        if (old && old[0] === p[0] && old[1] === p[1] && item.touched) {
+            return false;
+        }
+        item.points[i] = p;
+        if (item.def.kind === 'line') {
+            // Both handles must be on the board once the line is used.
+            const other = 1 - i;
+            if (!item.points[other]) {
+                const b = this.board;
+                const step = b.snap || b.xstep;
+                item.points[other] = this.constrain(p[0] + step, p[1]);
+            }
+        }
+        item.touched = true;
+        return true;
+    }
+
+    /**
+     * Move handle i by a number of grid steps.
+     *
+     * @param {string} id
+     * @param {number} i
+     * @param {number} dx steps in x
+     * @param {number} dy steps in y
+     * @returns {boolean}
+     */
+    nudge(id, i, dx, dy) {
+        const item = this.items.get(id);
+        const b = this.board;
+        const p = item.points[i] || this.centre();
+        return this.move(id, i, p[0] + dx * (b.snap || b.xstep), p[1] + dy * (b.snap || b.ystep));
+    }
+
+    /**
+     * Centre of the board, snapped.
+     *
+     * @returns {number[]}
+     */
+    centre() {
+        const b = this.board;
+        return this.constrain((b.xmin + b.xmax) / 2, (b.ymin + b.ymax) / 2);
+    }
+
+    /**
+     * Can a point be added to this set?
+     *
+     * @param {string} id
+     * @returns {boolean}
+     */
+    canAdd(id) {
+        const item = this.items.get(id);
+        return item.def.kind === 'pointset' && item.points.length < item.def.max;
+    }
+
+    /**
+     * Can point i be removed from this set?
+     *
+     * @param {string} id
+     * @returns {boolean}
+     */
+    canRemove(id) {
+        const item = this.items.get(id);
+        return item.def.kind === 'pointset' && item.def.min < item.def.max && item.points.length > item.def.min;
+    }
+
+    /**
+     * Add a point to a set.
+     *
+     * @param {string} id
+     * @param {number} x
+     * @param {number} y
+     * @returns {number} index of the new point, or -1
+     */
+    add(id, x, y) {
+        if (!this.canAdd(id)) {
+            return -1;
+        }
+        const item = this.items.get(id);
+        item.points.push(this.constrain(x, y));
+        item.touched = true;
+        return item.points.length - 1;
+    }
+
+    /**
+     * Remove point i from a set.
+     *
+     * @param {string} id
+     * @param {number} i
+     * @returns {boolean}
+     */
+    remove(id, i) {
+        if (!this.canRemove(id)) {
+            return false;
+        }
+        const item = this.items.get(id);
+        item.points.splice(i, 1);
+        item.touched = true;
+        return true;
+    }
+}

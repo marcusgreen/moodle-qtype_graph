@@ -1,0 +1,174 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace qtype_graph\local;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use qtype_graph\local\element\element;
+use qtype_graph\local\rule\rule;
+
+/**
+ * Tests for grading rules and element validation.
+ *
+ * @package   qtype_graph
+ * @copyright 2026 Marcus Green
+ * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+#[CoversClass(\qtype_graph\local\rule\rule::class)]
+#[CoversClass(\qtype_graph\local\element\element::class)]
+final class rule_test extends \advanced_testcase {
+    /**
+     * Elements used by the tests.
+     *
+     * @return element[]
+     */
+    protected static function elements(): array {
+        $elements = [];
+        foreach (
+            [
+            ['kind' => 'point', 'id' => 'a'],
+            ['kind' => 'pointset', 'id' => 's', 'min' => 0, 'max' => 5],
+            ['kind' => 'line', 'id' => 'l'],
+            ['kind' => 'function', 'id' => 'f', 'expr' => 'x^2'],
+            ] as $config
+        ) {
+            $element = element::create($config);
+            $elements[$element->id] = $element;
+        }
+        return $elements;
+    }
+
+    /**
+     * Rule cases.
+     *
+     * @return array
+     */
+    public static function rule_provider(): array {
+        return [
+            'point_at pass' => ['point_at', ['element' => 'a', 'x' => 2, 'y' => 'k'], ['a' => [2.2, 3]], true],
+            'point_at fail' => ['point_at', ['element' => 'a', 'x' => 2, 'y' => 3], ['a' => [2.6, 3]], false],
+            'point_at custom tol' => ['point_at', ['element' => 'a', 'x' => 2, 'y' => 3, 'tol' => 1], ['a' => [2.9, 3]], true],
+            'point_at unplaced' => ['point_at', ['element' => 'a', 'x' => 2, 'y' => 3], ['a' => null], false],
+            'on function pass' => ['point_on_function', ['element' => 'a', 'expr' => '2*x - 3'], ['a' => [2, 1]], true],
+            'on function fail' => ['point_on_function', ['element' => 'a', 'expr' => '2*x - 3'], ['a' => [2, 2]], false],
+            'on function undefined' => ['point_on_function', ['element' => 'a', 'expr' => '1/x'], ['a' => [0, 0]], false],
+            'unordered pass' => ['points_unordered', ['element' => 's', 'targets' => [[-2, 0], [2, 0]]],
+                ['s' => [[2, 0], [-2, 0]]], true],
+            'unordered duplicate' => ['points_unordered', ['element' => 's', 'targets' => [[-2, 0], [2, 0]]],
+                ['s' => [[2, 0], [2, 0]]], false],
+            'unordered count' => ['points_unordered', ['element' => 's', 'targets' => [[-2, 0], [2, 0]]],
+                ['s' => [[2, 0], [-2, 0], [0, 0]]], false],
+            'all on pass' => ['points_all_on', ['element' => 's', 'expr' => 'x^2'], ['s' => [[1, 1], [2, 4], [-3, 9]]], true],
+            'all on fail' => ['points_all_on', ['element' => 's', 'expr' => 'x^2'], ['s' => [[1, 1], [2, 5]]], false],
+            'all on empty' => ['points_all_on', ['element' => 's', 'expr' => 'x^2'], ['s' => []], false],
+            'count pass' => ['point_count', ['element' => 's', 'min' => 2, 'max' => 3], ['s' => [[0, 0], [1, 1]]], true],
+            'count fail' => ['point_count', ['element' => 's', 'min' => 2, 'max' => 3], ['s' => [[0, 0]]], false],
+            'line pass' => ['line_matches', ['element' => 'l', 'slope' => 2, 'intercept' => -3],
+                ['l' => [[0, -3], [2, 1]]], true],
+            'line fail' => ['line_matches', ['element' => 'l', 'slope' => 2, 'intercept' => -3],
+                ['l' => [[0, -3], [2, 2]]], false],
+            'vertical pass' => ['line_matches', ['element' => 'l', 'x' => 4], ['l' => [[4, 0], [4, 3]]], true],
+            'vertical fail' => ['line_matches', ['element' => 'l', 'x' => 4], ['l' => [[4, 0], [5, 3]]], false],
+            'expression pass' => ['expression', ['expr' => 'abs(a_y - 2*a_x + 3) < 0.1'], ['a' => [2, 1]], true],
+            'expression fail' => ['expression', ['expr' => 'abs(a_y - 2*a_x + 3) < 0.1'], ['a' => [2, 2]], false],
+            'expression missing' => ['expression', ['expr' => 'a_x > 0'], ['a' => null], false],
+            'expression precedence' => ['expression', ['expr' => 'a_x + a_y > 2 && a_x != 0'], ['a' => [2, 1]], true],
+        ];
+    }
+
+    /**
+     * Test rule evaluation.
+     *
+     * @param string $type rule type.
+     * @param array $config rule config.
+     * @param array $values element values.
+     * @param bool $expected whether the rule passes.
+     */
+    #[DataProvider('rule_provider')]
+    public function test_rule(string $type, array $config, array $values, bool $expected): void {
+        $elements = self::elements();
+        $rule = rule::create($type, $config, $elements);
+        $vars = [];
+        foreach ($values as $id => $value) {
+            $vars += $elements[$id]->expression_vars($value);
+        }
+        $ev = (new evaluator(['k' => 3]))->with($vars);
+        $this->assertSame($expected, $rule->passes($values, $ev, 0.25));
+    }
+
+    /**
+     * Invalid rule configs.
+     *
+     * @return array
+     */
+    public static function bad_rule_provider(): array {
+        return [
+            'unknown type' => ['nonsense', ['element' => 'a']],
+            'missing element' => ['point_at', ['element' => 'zz', 'x' => 1, 'y' => 1]],
+            'wrong kind' => ['point_count', ['element' => 'a', 'min' => 1, 'max' => 2]],
+            'missing x' => ['point_at', ['element' => 'a', 'y' => 1]],
+            'bad expression' => ['expression', ['expr' => '1 +']],
+            'no slope' => ['line_matches', ['element' => 'l']],
+        ];
+    }
+
+    /**
+     * Test rule validation.
+     *
+     * @param string $type rule type.
+     * @param array $config rule config.
+     */
+    #[DataProvider('bad_rule_provider')]
+    public function test_bad_rule(string $type, array $config): void {
+        $this->resetAfterTest();
+        $this->expectException(invalid_config_exception::class);
+        rule::create($type, $config, self::elements());
+    }
+
+    /**
+     * Invalid element configs.
+     *
+     * @return array
+     */
+    public static function bad_element_provider(): array {
+        return [
+            'unknown kind' => [['kind' => 'blob', 'id' => 'a']],
+            'bad id' => [['kind' => 'point', 'id' => 'A']],
+            'bad start' => [['kind' => 'point', 'id' => 'a', 'start' => [1]]],
+            'set min > max' => [['kind' => 'pointset', 'id' => 's', 'min' => 3, 'max' => 2]],
+            'line style' => [['kind' => 'line', 'id' => 'l', 'style' => 'curve']],
+            'function expr' => [['kind' => 'function', 'id' => 'f', 'expr' => 'x +']],
+        ];
+    }
+
+    /**
+     * Test element validation.
+     *
+     * @param array $config element config.
+     */
+    #[DataProvider('bad_element_provider')]
+    public function test_bad_element(array $config): void {
+        $this->resetAfterTest();
+        $this->expectException(invalid_config_exception::class);
+        element::create($config);
+    }
+
+    public function test_expression_element_ids(): void {
+        $rule = rule::create('expression', ['expr' => 'a_x + l_m > s_n'], self::elements());
+        $this->assertEqualsCanonicalizing(['a', 'l', 's'], $rule->element_ids());
+    }
+}

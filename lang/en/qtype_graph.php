@@ -1,0 +1,192 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Strings for component 'qtype_graph', language 'en'.
+ *
+ * @package   qtype_graph
+ * @copyright 2026 Marcus Green
+ * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+defined('MOODLE_INTERNAL') || die();
+
+$string['addmorerules'] = 'Blanks for {no} more rules';
+$string['addpoint'] = 'Add point';
+$string['board'] = 'Board';
+$string['boardtype'] = 'Board type';
+$string['boardtype_cartesian'] = 'Cartesian (x, y)';
+$string['correctansweris'] = 'A correct answer is: {$a}';
+$string['defaultrenderer'] = 'Default renderer';
+$string['defaultrenderer_desc'] = 'Renderer used for questions that do not choose one. JSXGraph is not available yet and falls back to SVG.';
+$string['draggablepoint'] = 'draggable point';
+$string['editor'] = 'Board editor';
+$string['editor_help'] = 'Build the question on the board.
+
+* Choose a tool, then click the board to place it. Press Escape to go back to Select.
+* Lines, segments and rays need two clicks.
+* With the Point set tool, each click adds a point to the same set.
+* Start mode sets where things are when the question starts. Answer mode sets the model answer. The other mode shows faintly.
+* Drag to move. With the keyboard: Tab to a point, arrows move it (Shift for 5 steps), Delete removes a point from a set. Enter on the board places the chosen tool at the centre.
+* Choose an element in the list to change its id, label and other settings.
+
+Everything is saved in the JSON under "Advanced: edit JSON", which you can also edit directly.';
+$string['editoradded'] = '{$a} added.';
+$string['editoradvanced'] = 'Advanced: edit JSON';
+$string['editoranswer'] = 'Answer';
+$string['editorboard'] = 'Question board. Press Enter to place the chosen tool at the centre.';
+$string['editorcurvelater'] = 'Curves are drawn on the student board. Drawing them here comes with the server preview.';
+$string['editordelete'] = 'Delete element';
+$string['editordeleted'] = '{$a} deleted.';
+$string['editorhelp_select'] = 'Drag points to move them. Choose a tool to add elements, or an element in the list to change it.';
+$string['editorhelp_tool'] = '{$a}: click the board to place. Press Escape to stop.';
+$string['editorid'] = 'Id';
+$string['editorid_help'] = 'Used in rules and expressions, for example a_x.';
+$string['editoriderror'] = 'Use a lower-case letter then up to 15 lower-case letters or digits, not used by another element.';
+$string['editorintray'] = 'Starts in the tray';
+$string['editorinvalidjson'] = 'The JSON under "Advanced: edit JSON" is not valid. Fix it to use the board editor.';
+$string['editorlabel'] = 'Label';
+$string['editorlinesecond'] = 'Now click the second point.';
+$string['editormax'] = 'Most points';
+$string['editormin'] = 'Fewest points';
+$string['editormode'] = 'Mode';
+$string['editormodeis'] = 'Mode: {$a}';
+$string['editorposition'] = 'Position';
+$string['editorsetcounts'] = 'Points in start: {$a->start}. Points in answer: {$a->answer}.';
+$string['editorstart'] = 'Start';
+$string['editorstyle'] = 'Style';
+$string['editortools'] = 'Tools';
+$string['editorusesvariables'] = 'uses variables, not drawn here yet';
+$string['elements'] = 'Elements';
+$string['elementsjson'] = 'Elements (JSON)';
+$string['elementsjson_help'] = 'A JSON list of elements to draw. Each has a "kind" and a lower-case "id".
+
+Interactive kinds:
+
+* point: {"kind": "point", "id": "a", "label": "A", "start": [0, 0], "answer": [2, 1]}
+* pointset: {"kind": "pointset", "id": "s", "min": 1, "max": 5, "answer": [[0, 0], [1, 2]]}. When min and max differ students can add and remove points.
+* line: {"kind": "line", "id": "l", "style": "line|segment|ray", "start": [[0, 0], [1, 1]], "answer": [[0, -3], [1, -1]]}
+
+Fixed kinds:
+
+* function: {"kind": "function", "id": "f", "expr": "a*x^2 + b", "domain": [-5, 5]}
+* fixedpoint: {"kind": "fixedpoint", "id": "q", "at": [1, "a"], "label": "Q"}
+
+Numbers can be expressions that use the question variables. "start" and "answer" are optional; "answer" is the model answer shown in review and must score 100%.';
+$string['entercoordinates'] = 'Enter coordinates as numbers';
+$string['errorboard'] = 'Invalid board setting: {$a}';
+$string['errorelementduplicate'] = 'Element id "{$a}" is used more than once.';
+$string['errorelementid'] = 'Element id {$a} must be a lower-case letter followed by up to 15 lower-case letters or digits.';
+$string['errorelementkind'] = 'Unknown element kind {$a}.';
+$string['errorelementnumber'] = '{$a} must be a number or a valid expression.';
+$string['errorelementxy'] = '{$a} must be a pair [x, y].';
+$string['errorevaluating'] = 'Could not evaluate "{$a->expr}": {$a->error}';
+$string['errorexpressionempty'] = 'Expression is empty.';
+$string['errorfractionsum'] = 'Rule weights must add up to 100%. They add up to {$a}%.';
+$string['errorinvariant'] = 'With variables {$a->vars}: {$a->error}';
+$string['errorjson'] = 'Invalid JSON: {$a}';
+$string['errorlinestyle'] = 'Line {$a} style must be line, segment or ray.';
+$string['errormodelanswer'] = 'With variables {$a->vars}, the model answer scores {$a->score}%. It must score 100%.';
+$string['errornointeractive'] = 'Add at least one element students can move.';
+$string['errornorules'] = 'Add at least one rule.';
+$string['errornovariants'] = 'No set of variable values satisfies the condition.';
+$string['errornumvariants'] = 'Number of variants must be between 1 and {$a}.';
+$string['errorpointsetcount'] = 'Point set {$a} needs integer min and max with 0 <= min <= max <= 50, and no more start or answer points than max.';
+$string['errorruleelement'] = 'Rule {$a} must refer to an element id of a suitable kind.';
+$string['errorrulemissing'] = 'Rule setting {$a} is missing or invalid.';
+$string['errorruletype'] = 'Unknown rule type {$a}.';
+$string['errorvariablename'] = 'Line {$a->line}: "{$a->name}" is reserved or already defined.';
+$string['errorvariablesyntax'] = 'Line {$a->line}: cannot understand "{$a->text}".';
+$string['grid'] = 'Show grid';
+$string['handle'] = '{$a->label} point {$a->no}';
+$string['kind_fixedpoint'] = 'Fixed point';
+$string['kind_function'] = 'Curve';
+$string['kind_line'] = 'Line';
+$string['kind_point'] = 'Point';
+$string['kind_pointset'] = 'Point set';
+$string['mode_answer'] = 'Answer';
+$string['mode_start'] = 'Start';
+$string['numberofpoints'] = 'Number of points';
+$string['numvariants'] = 'Number of variants';
+$string['pleasecomplete'] = 'Please place every point before submitting.';
+$string['pluginname'] = 'Graph';
+$string['pluginname_help'] = 'Students answer by dragging points, lines and other objects on a graph. The response is marked by rules, so any arrangement that meets them scores.';
+$string['pluginname_link'] = 'question/type/graph';
+$string['pluginnameadding'] = 'Adding a graph question';
+$string['pluginnameediting'] = 'Editing a graph question';
+$string['pluginnamesummary'] = 'Students drag points and lines on a graph. Marked by flexible rules, with random variants.';
+$string['pointat'] = '{$a->label} at x {$a->x}, y {$a->y}';
+$string['privacy:metadata'] = 'The graph question type does not store any personal data.';
+$string['removepoint'] = 'Remove point';
+$string['renderer'] = 'Renderer';
+$string['renderer_help'] = 'How the board is drawn. SVG is light, works in the Moodle App and has full keyboard support. JSXGraph (coming later) adds advanced geometry.';
+$string['renderer_jsxgraph'] = 'JSXGraph';
+$string['renderer_svg'] = 'SVG';
+$string['rendererdefault'] = 'Site default';
+$string['ruleconfig'] = 'Settings (JSON)';
+$string['ruleconfig_help'] = 'Settings for the rule, as a JSON object. "tol" (tolerance) is optional everywhere and defaults to half the snap step. Numbers may be expressions using question variables.
+
+* point_at: {"element": "a", "x": 2, "y": "b"}
+* point_on_function: {"element": "a", "expr": "2*x - 3"}
+* points_unordered: {"element": "s", "targets": [[0, 0], [1, 2]]}
+* points_all_on: {"element": "s", "expr": "x^2"}
+* point_count: {"element": "s", "min": 2, "max": 3}
+* line_matches: {"element": "l", "slope": 2, "intercept": -3} or {"element": "l", "x": 4} for a vertical line
+* expression: {"expr": "abs(a_y - 2*a_x + 3) < 0.1"}. Points give a_x, a_y; point sets give s_n, s_x0, s_y0, ...; lines give l_x0 ... l_y1, l_m (slope) and l_c (intercept).';
+$string['rulefailed'] = '{$a}: not met';
+$string['rulefeedback'] = 'Feedback if not met';
+$string['rulefraction'] = 'Weight';
+$string['ruleno'] = 'Rule {$a}';
+$string['rulepassed'] = '{$a}: met';
+$string['rules'] = 'Marking rules';
+$string['ruletype_expression'] = 'Expression is true';
+$string['ruletype_line_matches'] = 'Line has equation';
+$string['ruletype_point_at'] = 'Point at position';
+$string['ruletype_point_count'] = 'Number of points';
+$string['ruletype_point_on_function'] = 'Point on curve';
+$string['ruletype_points_all_on'] = 'All points on curve';
+$string['ruletype_points_unordered'] = 'Points match targets (any order)';
+$string['snap'] = 'Snap step';
+$string['snap_help'] = 'Points snap to multiples of this value. 0 turns snapping off.';
+$string['style_line'] = 'Line';
+$string['style_ray'] = 'Ray';
+$string['style_segment'] = 'Segment';
+$string['tool_fixedpoint'] = 'Fixed point';
+$string['tool_line'] = 'Line';
+$string['tool_point'] = 'Point';
+$string['tool_pointset'] = 'Point set';
+$string['tool_ray'] = 'Ray';
+$string['tool_segment'] = 'Segment';
+$string['tool_select'] = 'Select';
+$string['variables'] = 'Variables';
+$string['variables_help'] = 'One variable per line. Each attempt uses one variant (set of values).
+
+* a = {1, 2, 5} picks from a list
+* b = [1, 10] picks a whole number in a range
+* c = [0, 2, 0.5] picks from a range with a step
+* d = a*b + c works out a value from earlier variables
+
+Use {a} in the question text and feedback, and a in expressions. Names x, y, e and pi are reserved.';
+$string['variantcondition'] = 'Condition';
+$string['variantcondition_help'] = 'Optional. Only variants that make this expression true are used, for example a != b is written as abs(a - b) > 0.';
+$string['xlabel'] = 'x-axis label';
+$string['xmax'] = 'x maximum';
+$string['xmin'] = 'x minimum';
+$string['xstep'] = 'x grid step';
+$string['ylabel'] = 'y-axis label';
+$string['ymax'] = 'y maximum';
+$string['ymin'] = 'y minimum';
+$string['ystep'] = 'y grid step';

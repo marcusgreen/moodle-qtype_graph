@@ -1,0 +1,113 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template qtype_graph/editor_properties
+
+    Properties panel for the selected element in the visual editor. Inputs
+    carry data-prop; the editor reads them on change.
+
+    Context variables required for this template:
+    * uid - prefix for input ids
+    * id, label, kindname
+    * ispoint, ispointset, isline, isfixedpoint, isfunction - kind flags
+    * intray, startx, starty, answerx, answery, atx, aty - point values as typed
+    * min, max, startcount, answercount - point set
+    * styles - list of {value, label, selected}
+    * expr - function expression
+
+    Example context (json):
+    {
+        "uid": "qge1", "id": "a", "label": "A", "kindname": "Point", "ispoint": true,
+        "intray": false, "startx": "0", "starty": "0", "answerx": "2", "answery": "1"
+    }
+}}
+<div class="card card-body p-2 qtype_graph-editor-props">
+    <h4 class="h6">{{kindname}}</h4>
+    <div class="mb-2">
+        <label for="{{uid}}-id" class="form-label small mb-0">{{#str}} editorid, qtype_graph {{/str}}</label>
+        <input type="text" class="form-control form-control-sm" id="{{uid}}-id" data-prop="id" value="{{id}}"
+               aria-describedby="{{uid}}-id-help" spellcheck="false">
+        <div class="form-text small" id="{{uid}}-id-help">{{#str}} editorid_help, qtype_graph {{/str}}</div>
+        <div class="invalid-feedback" data-region="id-error"></div>
+    </div>
+    {{^isfunction}}
+    <div class="mb-2">
+        <label for="{{uid}}-label" class="form-label small mb-0">{{#str}} editorlabel, qtype_graph {{/str}}</label>
+        <input type="text" class="form-control form-control-sm" id="{{uid}}-label" data-prop="label" value="{{label}}">
+    </div>
+    {{/isfunction}}
+    {{#ispoint}}
+    <div class="form-check mb-2">
+        <input type="checkbox" class="form-check-input" id="{{uid}}-intray" data-prop="intray" {{#intray}}checked{{/intray}}>
+        <label for="{{uid}}-intray" class="form-check-label small">{{#str}} editorintray, qtype_graph {{/str}}</label>
+    </div>
+    {{^intray}}
+    <fieldset class="mb-2">
+        <legend class="small mb-0">{{#str}} editorstart, qtype_graph {{/str}}</legend>
+        <div class="d-flex gap-1">
+            <input type="text" class="form-control form-control-sm" data-prop="startx" value="{{startx}}" aria-label="{{#str}} editorstart, qtype_graph {{/str}} x">
+            <input type="text" class="form-control form-control-sm" data-prop="starty" value="{{starty}}" aria-label="{{#str}} editorstart, qtype_graph {{/str}} y">
+        </div>
+    </fieldset>
+    {{/intray}}
+    <fieldset class="mb-2">
+        <legend class="small mb-0">{{#str}} editoranswer, qtype_graph {{/str}}</legend>
+        <div class="d-flex gap-1">
+            <input type="text" class="form-control form-control-sm" data-prop="answerx" value="{{answerx}}" aria-label="{{#str}} editoranswer, qtype_graph {{/str}} x">
+            <input type="text" class="form-control form-control-sm" data-prop="answery" value="{{answery}}" aria-label="{{#str}} editoranswer, qtype_graph {{/str}} y">
+        </div>
+    </fieldset>
+    {{/ispoint}}
+    {{#ispointset}}
+    <div class="d-flex gap-2 mb-2">
+        <div>
+            <label for="{{uid}}-min" class="form-label small mb-0">{{#str}} editormin, qtype_graph {{/str}}</label>
+            <input type="number" min="0" max="50" class="form-control form-control-sm" id="{{uid}}-min" data-prop="min" value="{{min}}">
+        </div>
+        <div>
+            <label for="{{uid}}-max" class="form-label small mb-0">{{#str}} editormax, qtype_graph {{/str}}</label>
+            <input type="number" min="1" max="50" class="form-control form-control-sm" id="{{uid}}-max" data-prop="max" value="{{max}}">
+        </div>
+    </div>
+    <p class="small mb-2">{{#str}} editorsetcounts, qtype_graph, { "start": {{startcount}}, "answer": {{answercount}} } {{/str}}</p>
+    {{/ispointset}}
+    {{#isline}}
+    <div class="mb-2">
+        <label for="{{uid}}-style" class="form-label small mb-0">{{#str}} editorstyle, qtype_graph {{/str}}</label>
+        <select class="form-select form-select-sm custom-select" id="{{uid}}-style" data-prop="style">
+            {{#styles}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/styles}}
+        </select>
+    </div>
+    {{/isline}}
+    {{#isfixedpoint}}
+    <fieldset class="mb-2">
+        <legend class="small mb-0">{{#str}} editorposition, qtype_graph {{/str}}</legend>
+        <div class="d-flex gap-1">
+            <input type="text" class="form-control form-control-sm" data-prop="atx" value="{{atx}}" aria-label="x">
+            <input type="text" class="form-control form-control-sm" data-prop="aty" value="{{aty}}" aria-label="y">
+        </div>
+    </fieldset>
+    {{/isfixedpoint}}
+    {{#isfunction}}
+    <div class="mb-2">
+        <label for="{{uid}}-expr" class="form-label small mb-0">y =</label>
+        <input type="text" class="form-control form-control-sm" id="{{uid}}-expr" data-prop="expr" value="{{expr}}" spellcheck="false">
+        <div class="form-text small">{{#str}} editorcurvelater, qtype_graph {{/str}}</div>
+    </div>
+    {{/isfunction}}
+    <button type="button" class="btn btn-outline-danger btn-sm" data-action="delete">{{#str}} editordelete, qtype_graph {{/str}}</button>
+</div>

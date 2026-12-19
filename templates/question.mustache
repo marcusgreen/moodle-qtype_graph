@@ -1,0 +1,90 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template qtype_graph/question
+
+    Graph question: board container plus coordinate inputs. The inputs are
+    the real response fields; the board script keeps them in sync. Read-only
+    inputs have no name, so they never override the hidden fields that
+    clear wrong parts in interactive mode.
+
+    Context variables required for this template:
+    * id - unique container id
+    * questiontext - formatted question text
+    * config - JSON board config for the script
+    * readonly - whether inputs are read only
+    * elements - interactive elements, each with label, rows[] and optional count
+
+    Example context (json):
+    {
+        "id": "q1_graph",
+        "questiontext": "Plot the point (2, 3).",
+        "config": "{}",
+        "readonly": false,
+        "elements": [
+            {
+                "id": "a", "kind": "point", "label": "A",
+                "rows": [{"label": "A",
+                    "x": {"field": "a_x", "name": "q1:1_a_x", "id": "q1_1_a_x", "value": ""},
+                    "y": {"field": "a_y", "name": "q1:1_a_y", "id": "q1_1_a_y", "value": ""}}]
+            }
+        ]
+    }
+}}
+<div class="qtext">{{{questiontext}}}</div>
+<div class="qtype_graph ablock" id="{{id}}" data-config="{{config}}">
+    <div class="qtype_graph-board" data-region="board" aria-hidden="false"></div>
+    <div class="sr-only" aria-live="polite" data-region="announce"></div>
+    <details class="qtype_graph-coords mt-2" data-region="coords">
+        <summary>{{#str}} entercoordinates, qtype_graph {{/str}}</summary>
+        {{#elements}}
+        <fieldset class="mb-2" data-element="{{id}}" data-kind="{{kind}}">
+            <legend class="h6">{{label}}</legend>
+            {{#count}}
+            <div class="form-inline mb-1">
+                <label for="{{id}}" class="me-2">{{#str}} numberofpoints, qtype_graph {{/str}}</label>
+                <input type="number" class="form-control form-control-sm" style="width: 5em"
+                       id="{{id}}" {{^readonly}}name="{{name}}"{{/readonly}} value="{{value}}" data-field="{{field}}"
+                       min="{{min}}" max="{{max}}" {{#readonly}}readonly{{/readonly}}>
+            </div>
+            {{/count}}
+            <table class="table table-sm w-auto mb-0">
+                <thead>
+                    <tr><th scope="col"></th><th scope="col">x</th><th scope="col">y</th></tr>
+                </thead>
+                <tbody>
+                {{#rows}}
+                    <tr>
+                        <th scope="row">{{label}}</th>
+                        {{#x}}
+                        <td><input type="text" inputmode="decimal" size="6" class="form-control form-control-sm"
+                                   id="{{id}}" {{^readonly}}name="{{name}}"{{/readonly}} value="{{value}}" data-field="{{field}}"
+                                   aria-label="{{label}} x" {{#readonly}}readonly{{/readonly}}></td>
+                        {{/x}}
+                        {{#y}}
+                        <td><input type="text" inputmode="decimal" size="6" class="form-control form-control-sm"
+                                   id="{{id}}" {{^readonly}}name="{{name}}"{{/readonly}} value="{{value}}" data-field="{{field}}"
+                                   aria-label="{{label}} y" {{#readonly}}readonly{{/readonly}}></td>
+                        {{/y}}
+                    </tr>
+                {{/rows}}
+                </tbody>
+            </table>
+        </fieldset>
+        {{/elements}}
+    </details>
+</div>

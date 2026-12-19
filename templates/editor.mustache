@@ -1,0 +1,54 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template qtype_graph/editor
+
+    Visual element editor on the question form. Writes the elementsjson field.
+
+    Context variables required for this template:
+    * tools - list of {name, label}
+    * modes - list of {name, label}
+
+    Example context (json):
+    {
+        "tools": [{"name": "select", "label": "Select"}, {"name": "point", "label": "Point"}],
+        "modes": [{"name": "start", "label": "Start"}, {"name": "answer", "label": "Answer"}]
+    }
+}}
+<div class="qtype_graph-editor" data-region="qtype_graph-editor">
+    <div class="btn-toolbar mb-2" role="toolbar" aria-label="{{#str}} editortools, qtype_graph {{/str}}">
+        <div class="btn-group me-3 mb-1" role="group" aria-label="{{#str}} editortools, qtype_graph {{/str}}">
+            {{#tools}}
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-tool="{{name}}" aria-pressed="false">{{label}}</button>
+            {{/tools}}
+        </div>
+        <div class="btn-group mb-1" role="group" aria-label="{{#str}} editormode, qtype_graph {{/str}}">
+            {{#modes}}
+            <button type="button" class="btn btn-outline-primary btn-sm" data-mode="{{name}}" aria-pressed="false">{{label}}</button>
+            {{/modes}}
+        </div>
+    </div>
+    <p class="small text-muted mb-2" data-region="status" aria-live="polite"></p>
+    <div class="qtype_graph-editor-layout">
+        <div class="qtype_graph-editor-board" data-region="board"></div>
+        <div class="qtype_graph-editor-side">
+            <h4 class="h6">{{#str}} elements, qtype_graph {{/str}}</h4>
+            <ul class="list-unstyled qtype_graph-editor-list" data-region="list"></ul>
+            <div data-region="properties"></div>
+        </div>
+    </div>
+</div>

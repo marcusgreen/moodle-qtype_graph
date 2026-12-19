@@ -1,0 +1,201 @@
+.que.graph .qtype_graph-board {
+    max-width: 560px;
+}
+
+.que.graph .qtype_graph-svg {
+    width: 100%;
+    height: auto;
+    touch-action: none;
+    user-select: none;
+}
+
+.que.graph .qtype_graph-plot {
+    fill: #fff;
+    stroke: #6a737b;
+}
+
+.que.graph .qtype_graph-grid {
+    stroke: #dee2e6;
+    stroke-width: 1;
+}
+
+.que.graph .qtype_graph-axis {
+    stroke: #343a40;
+    stroke-width: 1.5;
+}
+
+.que.graph .qtype_graph-tick,
+.que.graph .qtype_graph-axislabel,
+.que.graph .qtype_graph-label {
+    font-size: 12px;
+    fill: #343a40;
+}
+
+.que.graph .qtype_graph-axislabel {
+    font-style: italic;
+}
+
+.que.graph .qtype_graph-curve {
+    fill: none;
+    stroke: #0f6cbf;
+    stroke-width: 2;
+}
+
+.que.graph .qtype_graph-fixedpoint {
+    fill: #343a40;
+}
+
+.que.graph .qtype_graph-line {
+    stroke: #c7254e;
+    stroke-width: 2;
+}
+
+.que.graph .qtype_graph-hit {
+    fill: transparent;
+}
+
+.que.graph .qtype_graph-handle {
+    cursor: grab;
+}
+
+.que.graph .qtype_graph-handle .qtype_graph-point {
+    fill: #c7254e;
+    stroke: #fff;
+    stroke-width: 2;
+}
+
+.que.graph .qtype_graph-handle.qtype_graph-intray .qtype_graph-point {
+    fill: #fff;
+    stroke: #c7254e;
+}
+
+.que.graph .qtype_graph-handle:focus {
+    outline: none;
+}
+
+.que.graph .qtype_graph-handle:focus .qtype_graph-hit {
+    stroke: #0f6cbf;
+    stroke-width: 3;
+    stroke-dasharray: 4 2;
+}
+
+.que.graph .qtype_graph-model {
+    fill: none;
+    stroke: #357a32;
+    stroke-width: 2;
+    stroke-dasharray: 5 3;
+}
+
+.qtype_graph-editor-layout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: flex-start;
+}
+
+/* The side panel has a fixed width so the board does not move when the panel changes. */
+.qtype_graph-editor-board {
+    flex: 1 1 360px;
+    max-width: 520px;
+}
+
+.qtype_graph-editor-side {
+    flex: 0 0 280px;
+    width: 280px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.qtype_graph-editor-board .qtype_graph-svg {
+    width: 100%;
+    height: auto;
+    touch-action: none;
+    user-select: none;
+}
+
+.qtype_graph-editor-board.qtype_graph-placing .qtype_graph-svg {
+    cursor: crosshair;
+}
+
+.qtype_graph-editor-board .qtype_graph-svg:focus-visible {
+    outline: 3px solid #0f6cbf;
+}
+
+.qtype_graph-editor-board .qtype_graph-plot {
+    fill: #fff;
+    stroke: #6a737b;
+}
+
+.qtype_graph-editor-board .qtype_graph-grid {
+    stroke: #dee2e6;
+}
+
+.qtype_graph-editor-board .qtype_graph-axis {
+    stroke: #343a40;
+    stroke-width: 1.5;
+}
+
+.qtype_graph-editor-board .qtype_graph-tick,
+.qtype_graph-editor-board .qtype_graph-label,
+.qtype_graph-editor-board .qtype_graph-axislabel {
+    font-size: 12px;
+    fill: #343a40;
+}
+
+.qtype_graph-editor-board .qtype_graph-fixedpoint {
+    fill: #343a40;
+}
+
+.qtype_graph-editor-board .qtype_graph-handle {
+    cursor: grab;
+}
+
+.qtype_graph-editor-board .qtype_graph-hit {
+    fill: transparent;
+}
+
+.qtype_graph-editor-board .qtype_graph-point {
+    fill: #c7254e;
+    stroke: #fff;
+    stroke-width: 2;
+}
+
+.qtype_graph-editor-board .qtype_graph-intray .qtype_graph-point {
+    fill: #fff;
+    stroke: #c7254e;
+}
+
+.qtype_graph-editor-board .qtype_graph-selected .qtype_graph-point {
+    fill: #0f6cbf;
+}
+
+.qtype_graph-editor-board .qtype_graph-handle:focus {
+    outline: none;
+}
+
+.qtype_graph-editor-board .qtype_graph-handle:focus .qtype_graph-hit {
+    stroke: #0f6cbf;
+    stroke-width: 3;
+    stroke-dasharray: 4 2;
+}
+
+.qtype_graph-editor-board .qtype_graph-line {
+    stroke: #c7254e;
+    stroke-width: 2;
+}
+
+.que.graph .qtype_graph-ghost,
+.qtype_graph-editor-board .qtype_graph-ghost {
+    fill: none;
+    stroke: #6a737b;
+    stroke-width: 1.5;
+    stroke-dasharray: 3 3;
+    opacity: .7;
+}
+
+.qtype_graph-editor-board .qtype_graph-model {
+    fill: none;
+    stroke: #357a32;
+    stroke-width: 2;
+    stroke-dasharray: 5 3;
+}

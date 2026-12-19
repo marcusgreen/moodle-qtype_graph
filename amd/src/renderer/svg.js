@@ -1,0 +1,549 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * SVG renderer for graph questions.
+ *
+ * Framework agnostic like the engine. Every renderer implements:
+ * constructor(container, model, options), render(), and destroy().
+ *
+ * @module     qtype_graph/renderer/svg
+ * @copyright  2026 Marcus Green
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+const NS = 'http://www.w3.org/2000/svg';
+
+/** Drawing size of the plot area in SVG units. */
+const SIZE = 500;
+
+/** Margin round the plot area for tick labels. */
+const MARGIN = 30;
+
+/** Height of the tray for unplaced points. */
+const TRAY = 50;
+
+/** How far, in pixels, the pointer must move before a press becomes a drag. */
+const DRAG_THRESHOLD = 5;
+
+/**
+ * Create an SVG element.
+ *
+ * @param {string} tag
+ * @param {object} attrs
+ * @param {Element} [parent]
+ * @returns {SVGElement}
+ */
+const el = (tag, attrs = {}, parent = null) => {
+    const node = document.createElementNS(NS, tag);
+    Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+    if (parent) {
+        parent.appendChild(node);
+    }
+    return node;
+};
+
+/**
+ * Format a number for labels.
+ *
+ * @param {number} n
+ * @returns {string}
+ */
+const fmt = (n) => String(parseFloat(n.toFixed(6)));
+
+export default class SvgRenderer {
+    /**
+     * @param {HTMLElement} container where to draw
+     * @param {Model} model board model
+     * @param {object} options
+     * @param {boolean} options.readonly
+     * @param {Function} options.onChange called with an item id after a change
+     * @param {Function} options.announce called with text for screen readers
+     * @param {Function} options.describe (label, x, y) => accessible name
+     * @param {object} options.strings addpoint, removepoint
+     * @param {Array} options.models element definitions with model answers, for review
+     * @param {Array} [options.ghosts] element definitions with model positions, drawn faintly (editor)
+     * @param {Function} [options.onBoardClick] (x, y) called for a click on empty board (editor)
+     * @param {Function} [options.onSelect] (id, i) called when a handle is pressed or focused (editor)
+     * @param {string} [options.selected] id of the selected item, highlighted (editor)
+     */
+    constructor(container, model, options) {
+        this.container = container;
+        this.model = model;
+        this.options = options;
+        this.drag = null;
+        this.focusKey = null;
+        const b = model.board;
+        this.scaleX = SIZE / (b.xmax - b.xmin);
+        this.scaleY = SIZE / (b.ymax - b.ymin);
+        this.hasTray = !options.readonly && [...model.items.values()].some((item) => item.points.some((p) => p === null));
+        const height = SIZE + 2 * MARGIN + (this.hasTray ? TRAY : 0);
+        this.svg = el('svg', {
+            viewBox: `0 0 ${SIZE + 2 * MARGIN} ${height}`,
+            'class': 'qtype_graph-svg',
+            role: 'group',
+        });
+        this.static = el('g', {'class': 'qtype_graph-static'}, this.svg);
+        this.dynamic = el('g', {'class': 'qtype_graph-dynamic'}, this.svg);
+        container.appendChild(this.svg);
+        if (options.onBoardClick) {
+            // Choose then click: a click on empty board, or Enter on the focused board, places at that point.
+            this.svg.setAttribute('tabindex', '0');
+            this.svg.setAttribute('aria-label', options.strings.board || '');
+            this.svg.addEventListener('click', (e) => {
+                if (this.justDragged || e.target.closest('.qtype_graph-handle')) {
+                    this.justDragged = false;
+                    return;
+                }
+                options.onBoardClick(...this.toWorld(e));
+            });
+            this.svg.addEventListener('keydown', (e) => {
+                if (e.target === this.svg && e.key === 'Enter') {
+                    e.preventDefault();
+                    options.onBoardClick(...this.model.centre());
+                }
+            });
+        }
+        if (!options.readonly) {
+            this.svg.addEventListener('pointermove', (e) => this.pointerMove(e));
+            this.svg.addEventListener('pointerup', (e) => this.pointerUp(e));
+            this.svg.addEventListener('pointercancel', (e) => this.pointerUp(e));
+            this.addButtons();
+        }
+    }
+
+    /**
+     * World to SVG coordinates.
+     *
+     * @param {number[]} p [x, y]
+     * @returns {number[]}
+     */
+    toPx([x, y]) {
+        const b = this.model.board;
+        return [MARGIN + (x - b.xmin) * this.scaleX, MARGIN + (b.ymax - y) * this.scaleY];
+    }
+
+    /**
+     * Pointer event to world coordinates.
+     *
+     * @param {PointerEvent} e
+     * @returns {number[]}
+     */
+    toWorld(e) {
+        const pt = this.svg.createSVGPoint();
+        pt.x = e.clientX;
+        pt.y = e.clientY;
+        const p = pt.matrixTransform(this.svg.getScreenCTM().inverse());
+        const b = this.model.board;
+        return [b.xmin + (p.x - MARGIN) / this.scaleX, b.ymax - (p.y - MARGIN) / this.scaleY];
+    }
+
+    /**
+     * Draw everything.
+     */
+    render() {
+        this.renderStatic();
+        this.renderDynamic();
+    }
+
+    /**
+     * Grid, axes and fixed elements.
+     */
+    renderStatic() {
+        const b = this.model.board;
+        const g = this.static;
+        g.replaceChildren();
+        const [left, top] = this.toPx([b.xmin, b.ymax]);
+        const [right, bottom] = this.toPx([b.xmax, b.ymin]);
+        el('rect', {x: left, y: top, width: right - left, height: bottom - top, 'class': 'qtype_graph-plot'}, g);
+
+        const xticks = [];
+        for (let x = Math.ceil(b.xmin / b.xstep) * b.xstep; x <= b.xmax + 1e-9; x += b.xstep) {
+            xticks.push(x);
+        }
+        const yticks = [];
+        for (let y = Math.ceil(b.ymin / b.ystep) * b.ystep; y <= b.ymax + 1e-9; y += b.ystep) {
+            yticks.push(y);
+        }
+        if (b.grid) {
+            xticks.forEach((x) => {
+                const [px] = this.toPx([x, 0]);
+                el('line', {x1: px, y1: top, x2: px, y2: bottom, 'class': 'qtype_graph-grid'}, g);
+            });
+            yticks.forEach((y) => {
+                const [, py] = this.toPx([0, y]);
+                el('line', {x1: left, y1: py, x2: right, y2: py, 'class': 'qtype_graph-grid'}, g);
+            });
+        }
+        // Axes sit at zero when it is on the board, otherwise along the edge.
+        const ax = Math.min(b.xmax, Math.max(b.xmin, 0));
+        const ay = Math.min(b.ymax, Math.max(b.ymin, 0));
+        const [axpx, aypx] = this.toPx([ax, ay]);
+        el('line', {x1: left, y1: aypx, x2: right, y2: aypx, 'class': 'qtype_graph-axis'}, g);
+        el('line', {x1: axpx, y1: top, x2: axpx, y2: bottom, 'class': 'qtype_graph-axis'}, g);
+        xticks.filter((x) => Math.abs(x) > 1e-9).forEach((x) => {
+            const [px] = this.toPx([x, ay]);
+            el('text', {x: px, y: aypx + 14, 'class': 'qtype_graph-tick', 'text-anchor': 'middle'}, g).textContent = fmt(x);
+        });
+        yticks.filter((y) => Math.abs(y) > 1e-9).forEach((y) => {
+            const [, py] = this.toPx([ax, y]);
+            el('text', {x: axpx - 4, y: py + 4, 'class': 'qtype_graph-tick', 'text-anchor': 'end'}, g).textContent = fmt(y);
+        });
+        el('text', {x: right, y: aypx - 6, 'class': 'qtype_graph-axislabel', 'text-anchor': 'end'}, g).textContent = b.xlabel;
+        el('text', {x: axpx + 6, y: top + 12, 'class': 'qtype_graph-axislabel'}, g).textContent = b.ylabel;
+
+        this.model.fixed.forEach((def) => {
+            if (def.kind === 'function' && def.points) {
+                this.drawCurve(def.points, g);
+            } else if (def.kind === 'fixedpoint' && def.at) {
+                const [px, py] = this.toPx(def.at);
+                el('circle', {cx: px, cy: py, r: 4, 'class': 'qtype_graph-fixedpoint'}, g);
+                if (def.label) {
+                    el('text', {x: px + 6, y: py - 6, 'class': 'qtype_graph-label'}, g).textContent = def.label;
+                }
+            }
+        });
+
+        (this.options.ghosts || []).forEach((def) => this.drawModel(def, g, 'qtype_graph-ghost'));
+        (this.options.models || []).forEach((def) => this.drawModel(def, g));
+    }
+
+    /**
+     * Draw a sampled curve, breaking at gaps and off-board values.
+     *
+     * @param {Array} points [x, y] or null
+     * @param {SVGElement} g
+     */
+    drawCurve(points, g) {
+        const b = this.model.board;
+        const span = b.ymax - b.ymin;
+        let d = '';
+        let pen = false;
+        points.forEach((p) => {
+            if (!p || p[1] > b.ymax + span || p[1] < b.ymin - span) {
+                pen = false;
+                return;
+            }
+            const [px, py] = this.toPx(p);
+            d += `${pen ? 'L' : 'M'}${px.toFixed(2)},${py.toFixed(2)} `;
+            pen = true;
+        });
+        el('path', {d, 'class': 'qtype_graph-curve'}, g);
+    }
+
+    /**
+     * Draw a model answer for review, as hollow dashed marks.
+     *
+     * @param {object} def element with model value
+     * @param {SVGElement} g
+     * @param {string} cls class for the marks
+     */
+    drawModel(def, g, cls = 'qtype_graph-model') {
+        if (!def.model) {
+            return;
+        }
+        const points = (def.kind === 'point' ? [def.model] : def.model).filter((p) => p);
+        if (def.kind === 'line' && points.length === 2) {
+            this.drawLine(def.style, points[0], points[1], g, cls);
+        }
+        points.forEach((p) => {
+            const [px, py] = this.toPx(p);
+            el('circle', {cx: px, cy: py, r: 8, 'class': cls}, g);
+        });
+    }
+
+    /**
+     * Draw a line, segment or ray through two points, clipped to the board.
+     *
+     * @param {string} style line|segment|ray
+     * @param {number[]} p0
+     * @param {number[]} p1
+     * @param {SVGElement} g
+     * @param {string} cls
+     */
+    drawLine(style, p0, p1, g, cls) {
+        const b = this.model.board;
+        let a = p0;
+        let z = p1;
+        if (style !== 'segment') {
+            const big = 4 * Math.max(b.xmax - b.xmin, b.ymax - b.ymin);
+            const dx = p1[0] - p0[0];
+            const dy = p1[1] - p0[1];
+            const len = Math.hypot(dx, dy) || 1;
+            z = [p0[0] + dx / len * big, p0[1] + dy / len * big];
+            if (style === 'line') {
+                a = [p0[0] - dx / len * big, p0[1] - dy / len * big];
+            }
+        }
+        const [x1, y1] = this.toPx(a);
+        const [x2, y2] = this.toPx(z);
+        el('line', {x1, y1, x2, y2, 'class': cls, 'clip-path': `url(#${this.clipId()})`}, g);
+    }
+
+    /**
+     * Id of the clip path for the plot area, created on first use.
+     *
+     * @returns {string}
+     */
+    clipId() {
+        if (!this.clip) {
+            this.clip = `qtype_graph-clip-${Math.random().toString(36).slice(2)}`;
+            const defs = el('defs', {}, this.svg);
+            const cp = el('clipPath', {id: this.clip}, defs);
+            el('rect', {x: MARGIN, y: MARGIN, width: SIZE, height: SIZE}, cp);
+        }
+        return this.clip;
+    }
+
+    /**
+     * Interactive elements.
+     */
+    renderDynamic() {
+        const g = this.dynamic;
+        g.replaceChildren();
+        let trayx = MARGIN + 20;
+        const trayy = SIZE + 2 * MARGIN + TRAY / 2;
+        this.model.items.forEach((item, id) => {
+            const def = item.def;
+            if (def.kind === 'line' && item.points[0] && item.points[1]) {
+                this.drawLine(def.style, item.points[0], item.points[1], g, 'qtype_graph-line');
+            }
+            item.points.forEach((p, i) => {
+                let px;
+                let py;
+                if (p) {
+                    [px, py] = this.toPx(p);
+                } else {
+                    px = trayx;
+                    py = trayy;
+                    trayx += 40;
+                }
+                this.drawHandle(item, id, i, px, py, p, g);
+            });
+        });
+        if (this.focusKey) {
+            const node = g.querySelector(`[data-key="${this.focusKey}"]`);
+            if (node) {
+                node.focus();
+            }
+        }
+        this.updateButtons();
+    }
+
+    /**
+     * Draw one draggable handle.
+     *
+     * @param {object} item engine item
+     * @param {string} id item id
+     * @param {number} i handle index
+     * @param {number} px
+     * @param {number} py
+     * @param {number[]|null} p world position, null when in the tray
+     * @param {SVGElement} g
+     */
+    drawHandle(item, id, i, px, py, p, g) {
+        const def = item.def;
+        const label = def.kind === 'point' ? (def.label || def.id) : `${def.label || def.id}${i + 1}`;
+        const key = `${id}:${i}`;
+        const h = el('g', {
+            'class': 'qtype_graph-handle' + (p ? '' : ' qtype_graph-intray')
+                + (this.options.selected === id ? ' qtype_graph-selected' : ''),
+            'data-key': key,
+            transform: `translate(${px},${py})`,
+        }, g);
+        el('circle', {r: 14, 'class': 'qtype_graph-hit'}, h);
+        el('circle', {r: 6, 'class': 'qtype_graph-point'}, h);
+        el('text', {x: 9, y: -9, 'class': 'qtype_graph-label'}, h).textContent = label;
+        h.setAttribute('aria-label', p ? this.options.describe(label, p[0], p[1]) : label);
+        if (this.options.readonly) {
+            h.setAttribute('role', 'img');
+            return;
+        }
+        h.setAttribute('tabindex', '0');
+        h.setAttribute('role', 'button');
+        h.setAttribute('aria-roledescription', this.options.strings.draggable || 'draggable point');
+        h.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            h.setPointerCapture(e.pointerId);
+            this.drag = {id, i, node: h, key, x: e.clientX, y: e.clientY, started: false};
+            this.focusKey = key;
+            h.focus();
+        });
+        h.addEventListener('keydown', (e) => this.keyDown(e, id, i, key));
+        h.addEventListener('focus', () => {
+            this.focusKey = key;
+            if (this.options.onSelect) {
+                this.options.onSelect(id, i);
+            }
+        });
+    }
+
+    /**
+     * Keyboard: arrows move a grid step (shift: 5), Enter places a tray point,
+     * Delete removes a point from a variable set.
+     *
+     * @param {KeyboardEvent} e
+     * @param {string} id
+     * @param {number} i
+     * @param {string} key
+     */
+    keyDown(e, id, i, key) {
+        const step = e.shiftKey ? 5 : 1;
+        const moves = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step]};
+        let changed = false;
+        if (moves[e.key]) {
+            changed = this.model.nudge(id, i, ...moves[e.key]);
+        } else if (e.key === 'Enter' || e.key === ' ') {
+            const item = this.model.items.get(id);
+            if (!item.points[i]) {
+                changed = this.model.move(id, i, ...this.model.centre());
+            }
+        } else if (e.key === 'Delete' || e.key === 'Backspace') {
+            changed = this.model.remove(id, i);
+            if (changed) {
+                this.focusKey = null;
+            }
+        } else {
+            return;
+        }
+        e.preventDefault();
+        if (changed) {
+            this.focusKey = this.focusKey ? key : null;
+            this.changed(id, i);
+        }
+    }
+
+    /**
+     * Pointer moved: drag the active handle.
+     *
+     * @param {PointerEvent} e
+     */
+    pointerMove(e) {
+        if (!this.drag) {
+            return;
+        }
+        if (!this.drag.started) {
+            if (Math.hypot(e.clientX - this.drag.x, e.clientY - this.drag.y) < DRAG_THRESHOLD) {
+                return;
+            }
+            this.drag.started = true;
+        }
+        const [x, y] = this.toWorld(e);
+        // Points stay in the tray until dragged onto the plot.
+        if (y < this.model.board.ymin - (TRAY / 2) / this.scaleY && !this.model.items.get(this.drag.id).points[this.drag.i]) {
+            return;
+        }
+        if (this.model.move(this.drag.id, this.drag.i, x, y)) {
+            const p = this.model.items.get(this.drag.id).points[this.drag.i];
+            const [px, py] = this.toPx(p);
+            this.drag.node.setAttribute('transform', `translate(${px},${py})`);
+            this.drag.moved = true;
+        }
+    }
+
+    /**
+     * Pointer released: commit the drag.
+     */
+    pointerUp() {
+        if (!this.drag) {
+            return;
+        }
+        const {id, i, moved} = this.drag;
+        this.drag = null;
+        if (moved) {
+            // Swallow the click that ends a drag, but only that one.
+            this.justDragged = true;
+            setTimeout(() => {
+                this.justDragged = false;
+            }, 0);
+            this.changed(id, i);
+        }
+    }
+
+    /**
+     * Redraw and report a change.
+     *
+     * @param {string} id
+     * @param {number} i
+     */
+    changed(id, i) {
+        this.renderDynamic();
+        this.options.onChange(id);
+        const item = this.model.items.get(id);
+        const p = item.points[i];
+        if (p) {
+            const label = item.def.kind === 'point' ? (item.def.label || id) : `${item.def.label || id}${i + 1}`;
+            this.options.announce(this.options.describe(label, p[0], p[1]));
+        }
+    }
+
+    /**
+     * Add and remove buttons for variable point sets.
+     */
+    addButtons() {
+        this.buttons = [];
+        this.model.items.forEach((item, id) => {
+            if (item.def.kind !== 'pointset' || item.def.min === item.def.max) {
+                return;
+            }
+            const wrap = document.createElement('div');
+            wrap.className = 'qtype_graph-setbuttons';
+            const add = document.createElement('button');
+            add.type = 'button';
+            add.className = 'btn btn-secondary btn-sm me-1';
+            add.textContent = `${this.options.strings.addpoint} (${item.def.label || id})`;
+            add.addEventListener('click', () => {
+                const i = this.model.add(id, ...this.model.centre());
+                if (i >= 0) {
+                    this.focusKey = `${id}:${i}`;
+                    this.changed(id, i);
+                }
+            });
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'btn btn-secondary btn-sm';
+            remove.textContent = `${this.options.strings.removepoint} (${item.def.label || id})`;
+            remove.addEventListener('click', () => {
+                const n = this.model.items.get(id).points.length;
+                if (this.model.remove(id, n - 1)) {
+                    this.focusKey = null;
+                    this.renderDynamic();
+                    this.options.onChange(id);
+                }
+            });
+            wrap.append(add, remove);
+            this.container.appendChild(wrap);
+            this.buttons.push({id, add, remove});
+        });
+    }
+
+    /**
+     * Enable or disable set buttons.
+     */
+    updateButtons() {
+        (this.buttons || []).forEach(({id, add, remove}) => {
+            add.disabled = !this.model.canAdd(id);
+            remove.disabled = !this.model.canRemove(id);
+        });
+    }
+
+    /**
+     * Remove the drawing.
+     */
+    destroy() {
+        this.svg.remove();
+        (this.buttons || []).forEach(({add}) => add.parentNode.remove());
+    }
+}
