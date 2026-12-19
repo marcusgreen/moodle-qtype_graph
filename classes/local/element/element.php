@@ -39,6 +39,15 @@ abstract class element {
         'fixedpoint' => fixed_point::class,
     ];
 
+    /** Marker shapes. The first is the default. */
+    const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'cross'];
+
+    /** Colours, matching COLOURS in amd/src/renderer/svg.js. */
+    const COLOURS = ['red', 'blue', 'green', 'purple', 'orange', 'black'];
+
+    /** Marker sizes. */
+    const SIZES = ['small', 'medium', 'large'];
+
     /** @var string unique id, lower case, used in response field names and expressions. */
     public readonly string $id;
 
@@ -57,6 +66,7 @@ abstract class element {
         }
         $this->id = $id;
         $this->config = $config;
+        $this->validate_look();
         $this->validate();
     }
 
@@ -96,6 +106,18 @@ abstract class element {
     }
 
     /**
+     * Check the optional look settings: shape, colour and size.
+     */
+    protected function validate_look(): void {
+        foreach (['shape' => self::SHAPES, 'colour' => self::COLOURS, 'size' => self::SIZES] as $key => $allowed) {
+            if (isset($this->config[$key]) && !in_array($this->config[$key], $allowed, true)) {
+                throw new invalid_config_exception('errorelementlook', (object) ['where' => $this->id . '.' . $key,
+                    'allowed' => implode(', ', $allowed)]);
+            }
+        }
+    }
+
+    /**
      * Data passed to the JavaScript renderer, with expressions evaluated.
      *
      * @param evaluator $ev evaluator holding the variant's variables.
@@ -103,12 +125,18 @@ abstract class element {
      * @return array
      */
     public function export_for_js(evaluator $ev, array $board): array {
-        return [
+        $data = [
             'id' => $this->id,
             'kind' => $this->kind(),
             'label' => (string) ($this->config['label'] ?? ''),
             'interactive' => $this->is_interactive(),
         ];
+        foreach (['shape', 'colour', 'size'] as $key) {
+            if (isset($this->config[$key])) {
+                $data[$key] = $this->config[$key];
+            }
+        }
+        return $data;
     }
 
     /**

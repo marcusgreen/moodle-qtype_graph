@@ -56,6 +56,12 @@ $string['aiusetext'] = 'Use this question text';
 $string['board'] = 'Board';
 $string['boardtype'] = 'Board type';
 $string['boardtype_cartesian'] = 'Cartesian (x, y)';
+$string['colour_black'] = 'Black';
+$string['colour_blue'] = 'Blue';
+$string['colour_green'] = 'Green';
+$string['colour_orange'] = 'Orange';
+$string['colour_purple'] = 'Purple';
+$string['colour_red'] = 'Red';
 $string['correctansweris'] = 'A correct answer is: {$a}';
 $string['defaultrenderer'] = 'Default renderer';
 $string['defaultrenderer_desc'] = 'Renderer used for questions that do not choose one. JSXGraph is not available yet and falls back to SVG.';
@@ -81,6 +87,7 @@ $string['editoradded'] = '{$a} added.';
 $string['editoradvanced'] = 'Advanced: edit JSON';
 $string['editoranswer'] = 'Answer';
 $string['editorboard'] = 'Question board. Press Enter to place the chosen tool at the centre.';
+$string['editorcolour'] = 'Colour';
 $string['editorcoordhelp'] = 'Type a number, or a variable such as a to tie a coordinate to it: the point then moves along the other axis only.';
 $string['editorcurvelater'] = 'Curves are drawn on the student board. Drawing them here comes with the server preview.';
 $string['editordelete'] = 'Delete element';
@@ -96,12 +103,15 @@ $string['editorinvalidjson'] = 'The JSON under "Advanced: edit JSON" is not vali
 $string['editorlabel'] = 'Label';
 $string['editorlinesecond'] = 'Now click the second point.';
 $string['editorlocked'] = 'uses variables: drawn for this variant, not draggable';
+$string['editorlook'] = 'Look';
 $string['editormax'] = 'Most points';
 $string['editormin'] = 'Fewest points';
 $string['editormode'] = 'Mode';
 $string['editormodeis'] = 'Mode: {$a}';
 $string['editorposition'] = 'Position';
 $string['editorsetcounts'] = 'Points in start: {$a->start}. Points in answer: {$a->answer}.';
+$string['editorshape'] = 'Shape';
+$string['editorsize'] = 'Size';
 $string['editorstart'] = 'Start';
 $string['editorstyle'] = 'Style';
 $string['editortools'] = 'Tools';
@@ -121,12 +131,15 @@ Fixed kinds:
 * function: {"kind": "function", "id": "f", "expr": "a*x^2 + b", "domain": [-5, 5]}
 * fixedpoint: {"kind": "fixedpoint", "id": "q", "at": [1, "a"], "label": "Q"}
 
+Points, point sets, lines and fixed points can also have "shape" (circle, square, triangle, diamond, star, cross), "colour" (red, blue, green, purple, orange, black) and "size" (small, medium, large); curves can have "colour".
+
 Numbers can be expressions that use the question variables. "start" and "answer" are optional; "answer" is the model answer shown in review and must score 100%.';
 $string['entercoordinates'] = 'Enter coordinates as numbers';
 $string['errorboard'] = 'Invalid board setting: {$a}';
 $string['errorelementduplicate'] = 'Element id "{$a}" is used more than once.';
 $string['errorelementid'] = 'Element id {$a} must be a lower-case letter followed by up to 15 lower-case letters or digits.';
 $string['errorelementkind'] = 'Unknown element kind {$a}.';
+$string['errorelementlook'] = '{$a->where} must be one of: {$a->allowed}.';
 $string['errorelementnumber'] = '{$a} must be a number or a valid expression.';
 $string['errorelementxy'] = '{$a} must be a pair [x, y].';
 $string['errorevaluating'] = 'Could not evaluate "{$a->expr}": {$a->error}';
@@ -153,6 +166,7 @@ $string['kind_function'] = 'Curve';
 $string['kind_line'] = 'Line';
 $string['kind_point'] = 'Point';
 $string['kind_pointset'] = 'Point set';
+$string['lookdefault'] = 'Default';
 $string['mode_answer'] = 'Answer';
 $string['mode_start'] = 'Start';
 $string['mode_try'] = 'Try it';
@@ -221,7 +235,16 @@ $string['ruletype_point_count'] = 'Number of points';
 $string['ruletype_point_on_function'] = 'Point on curve';
 $string['ruletype_points_all_on'] = 'All points on curve';
 $string['ruletype_points_unordered'] = 'Points match targets (any order)';
+$string['shape_circle'] = 'Circle';
+$string['shape_cross'] = 'Cross';
+$string['shape_diamond'] = 'Diamond';
+$string['shape_square'] = 'Square';
+$string['shape_star'] = 'Star';
+$string['shape_triangle'] = 'Triangle';
 $string['shareevenly'] = 'Share weights evenly';
+$string['size_large'] = 'Large';
+$string['size_medium'] = 'Medium';
+$string['size_small'] = 'Small';
 $string['snap'] = 'Snap step';
 $string['snap_help'] = 'Points snap to multiples of this value. 0 turns snapping off.';
 $string['style_line'] = 'Line';

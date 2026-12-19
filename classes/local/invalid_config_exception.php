@@ -28,9 +28,9 @@ class invalid_config_exception extends \moodle_exception {
      * Constructor.
      *
      * @param string $errorcode string identifier in qtype_graph.
-     * @param string $a detail inserted into the message.
+     * @param string|\stdClass $a detail inserted into the message.
      */
-    public function __construct(string $errorcode, string $a = '') {
+    public function __construct(string $errorcode, string|\stdClass $a = '') {
         parent::__construct($errorcode, 'qtype_graph', '', $a);
     }
 }

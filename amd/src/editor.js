@@ -52,6 +52,11 @@ const SNAPSHOT_FIELDS = ['variables', 'variantcondition', 'numvariants', ...BOAR
 const TOOLS = ['select', 'point', 'pointset', 'line', 'segment', 'ray', 'fixedpoint'];
 const KINDS = ['point', 'pointset', 'line', 'fixedpoint', 'function'];
 const STYLES = ['line', 'segment', 'ray'];
+/** Look settings, matching element::SHAPES, COLOURS and SIZES in PHP. */
+const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'cross'];
+const COLOURS = ['red', 'blue', 'green', 'purple', 'orange', 'black'];
+const SIZES = ['small', 'medium', 'large'];
+const LOOK = ['shape', 'colour', 'size'];
 const ID_PATTERN = /^[a-z][a-z0-9]{0,15}$/;
 
 /** Strings, with {name} where a value goes. */
@@ -75,7 +80,8 @@ const loadStrings = async() => {
         'undo', 'redo', 'undone', 'redone', 'presetreplace', 'presetreplacetitle', 'presetapplied', 'presetuse',
         ...presets.flatMap((p) => [`preset_${p.key}`, `preset_${p.key}_desc`]),
         'aidrafting', 'aidrafted', 'aidraftedproblems', 'aifailed', 'aiusetext', 'aisuggestedtext',
-        'aireplace', 'aireplacetitle', 'aiuse',
+        'aireplace', 'aireplacetitle', 'aiuse', 'lookdefault',
+        ...SHAPES.map((x) => `shape_${x}`), ...COLOURS.map((x) => `colour_${x}`), ...SIZES.map((x) => `size_${x}`),
     ];
     // Strings with several values get {name} placeholders.
     const objectkeys = [
@@ -841,7 +847,8 @@ class Editor {
         const locked = new Set();
         const pairsOk = (list) => list === undefined || (Array.isArray(list) && list.every((p) => p === null || isPair(p)));
         this.elements.forEach((e) => {
-            const base = {id: e.id, label: e.label || '', interactive: true};
+            const look = Object.fromEntries(LOOK.filter((k) => e[k]).map((k) => [k, e[k]]));
+            const base = {id: e.id, label: e.label || '', interactive: true, ...look};
             switch (e.kind) {
                 case 'point': {
                     const partial = this.axisLock(e[key], (this.serverById[e.id] || {})[this.mode === 'start' ? 'start' : 'model']);
@@ -856,7 +863,7 @@ class Editor {
                     }
                     elements.push({...base, kind: 'point', start: e[key] || null});
                     if (isPair(e[other])) {
-                        ghosts.push({kind: 'point', model: e[other]});
+                        ghosts.push({kind: 'point', model: e[other], ...look});
                     }
                     return;
                 }
@@ -867,7 +874,7 @@ class Editor {
                     }
                     elements.push({...base, kind: 'pointset', min: 0, max: Math.max(1, e.max || 1), start: e[key] || []});
                     if (pairsOk(e[other]) && e[other]) {
-                        ghosts.push({kind: 'pointset', model: e[other]});
+                        ghosts.push({kind: 'pointset', model: e[other], ...look});
                     }
                     return;
                 case 'line':
@@ -877,7 +884,7 @@ class Editor {
                     }
                     elements.push({...base, kind: 'line', style: e.style || 'line', start: e[key] || null});
                     if (e[other] && e[other].length === 2 && e[other].every(isPair)) {
-                        ghosts.push({kind: 'line', style: e.style || 'line', model: e[other]});
+                        ghosts.push({kind: 'line', style: e.style || 'line', model: e[other], ...look});
                     }
                     return;
                 case 'fixedpoint': {
@@ -905,7 +912,8 @@ class Editor {
                         return;
                     }
                     const domain = isPair(e.domain) ? e.domain : [board.xmin, board.xmax];
-                    elements.push({id: e.id, kind: 'function', interactive: false, points: sample(e.expr, ...domain)});
+                    elements.push({id: e.id, kind: 'function', interactive: false, colour: e.colour,
+                        points: sample(e.expr, ...domain)});
                     return;
                 }
                 default:
@@ -932,10 +940,10 @@ class Editor {
         const label = e.label || e.id;
         const value = this.mode === 'start' ? srv.start : srv.model;
         const point = (at, text) => ({id: `${e.id}~${text}`, kind: 'fixedpoint', interactive: false, locked: true,
-            label: text, at});
+            label: text, at, shape: e.shape});
         switch (e.kind) {
             case 'function':
-                return srv.points ? [{id: e.id, kind: 'function', interactive: false, points: srv.points}] : [];
+                return srv.points ? [{id: e.id, kind: 'function', interactive: false, colour: e.colour, points: srv.points}] : [];
             case 'fixedpoint':
                 return isPair(srv.at) ? [point(srv.at, label)] : [];
             case 'point':
@@ -1195,6 +1203,14 @@ class Editor {
             styles: STYLES.map((value) => ({value, label: str(`style_${value}`), selected: (e.style || 'line') === value})),
             expr: e.expr || '',
             varnames: this.variableNames().map((name) => ({name})),
+            haslook: e.kind !== undefined,
+            hasshape: e.kind !== 'function',
+            shapes: SHAPES.map((value, i) => ({value: i ? value : '', label: str(`shape_${value}`),
+                selected: (e.shape || 'circle') === value})),
+            colours: [{value: '', label: str('lookdefault'), selected: !e.colour},
+                ...COLOURS.map((value) => ({value, label: str(`colour_${value}`), selected: e.colour === value}))],
+            sizes: [{value: '', label: str('lookdefault'), selected: !e.size},
+                ...SIZES.map((value) => ({value, label: str(`size_${value}`), selected: e.size === value}))],
         };
         const {html, js} = await Templates.renderForPromise('qtype_graph/editor_properties', context);
         Templates.replaceNodeContents(this.panel, html, js);
@@ -1474,6 +1490,16 @@ class Editor {
                 break;
             case 'style':
                 e.style = input.value;
+                break;
+            case 'shape':
+            case 'colour':
+            case 'size':
+                // Defaults are left out of the JSON.
+                if (input.value) {
+                    e[prop] = input.value;
+                } else {
+                    delete e[prop];
+                }
                 break;
             case 'expr':
                 e.expr = input.value;

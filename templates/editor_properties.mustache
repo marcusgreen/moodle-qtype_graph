@@ -29,6 +29,8 @@
     * styles - list of {value, label, selected}
     * expr - function expression
     * varnames - list of {name}: question variables, suggested in coordinate boxes
+    * haslook, hasshape - whether colour, and shape and size, apply to this kind
+    * shapes, colours, sizes - lists of {value, label, selected}; value '' is the default
 
     Example context (json):
     {
@@ -112,5 +114,34 @@
         <div class="form-text small">{{#str}} editorcurvelater, qtype_graph {{/str}}</div>
     </div>
     {{/isfunction}}
+    {{#haslook}}
+    <fieldset class="mb-2">
+        <legend class="small fw-bold mb-1">{{#str}} editorlook, qtype_graph {{/str}}</legend>
+        <div class="d-flex flex-wrap gap-2">
+            {{#hasshape}}
+            <div>
+                <label for="{{uid}}-shape" class="form-label small mb-0">{{#str}} editorshape, qtype_graph {{/str}}</label>
+                <select class="form-select form-select-sm custom-select" id="{{uid}}-shape" data-prop="shape">
+                    {{#shapes}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/shapes}}
+                </select>
+            </div>
+            {{/hasshape}}
+            <div>
+                <label for="{{uid}}-colour" class="form-label small mb-0">{{#str}} editorcolour, qtype_graph {{/str}}</label>
+                <select class="form-select form-select-sm custom-select" id="{{uid}}-colour" data-prop="colour">
+                    {{#colours}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/colours}}
+                </select>
+            </div>
+            {{#hasshape}}
+            <div>
+                <label for="{{uid}}-size" class="form-label small mb-0">{{#str}} editorsize, qtype_graph {{/str}}</label>
+                <select class="form-select form-select-sm custom-select" id="{{uid}}-size" data-prop="size">
+                    {{#sizes}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/sizes}}
+                </select>
+            </div>
+            {{/hasshape}}
+        </div>
+    </fieldset>
+    {{/haslook}}
     <button type="button" class="btn btn-outline-danger btn-sm" data-action="delete">{{#str}} editordelete, qtype_graph {{/str}}</button>
 </div>

@@ -199,7 +199,29 @@ edit its:
 - Lines: **Style**: line, segment or ray.
 - Fixed points: **Position**.
 - Curves: the expression after **y =**.
+- **Look**: how the element is drawn (see below).
 - **Delete element**.
+
+#### How points look
+
+Points, point sets, line handles and fixed points can each have their own
+**shape**, **colour** and **size**, set under **Look** in the properties
+panel. Curves can have a colour.
+
+| Setting | Choices | Default |
+|---------|---------|---------|
+| Shape | circle, square, triangle, diamond, star, cross | circle |
+| Colour | red, blue, green, purple, orange, black | red for things students move, black for fixed points, blue for curves |
+| Size | small, medium, large | medium for things students move, small for fixed points |
+
+![The six shapes in each colour and size, with a coloured curve and line](images/marker-looks.png)
+
+Use them to tell elements apart, for example a blue square A and an orange
+triangle B, or to make fixed data points look different from points students
+move. Shape as well as colour helps students who can't tell some colours
+apart, so when two elements need telling apart, give them different shapes,
+not just different colours. Students see the same look on the board, in the
+tray, and in the review's model answer.
 
 #### Curves
 
@@ -413,6 +435,11 @@ be expressions using the question variables.
 | `function` | `expr` (in x); `domain` [xmin, xmax] (optional) | see a fixed curve |
 | `fixedpoint` | `label`; `at` [x, y] | see a fixed point |
 
+Points, point sets, lines and fixed points can also have `shape` (`circle`,
+`square`, `triangle`, `diamond`, `star`, `cross`), `colour` (`red`, `blue`,
+`green`, `purple`, `orange`, `black`) and `size` (`small`, `medium`,
+`large`). Curves can have `colour`. Leave a setting out for the default.
+
 Example:
 
 ```json
@@ -420,7 +447,8 @@ Example:
   {"kind": "function", "id": "f", "expr": "a*x + b"},
   {"kind": "point", "id": "p", "label": "P", "answer": [0, "b"]},
   {"kind": "pointset", "id": "s", "label": "R", "min": 0, "max": 4},
-  {"kind": "line", "id": "l", "style": "segment", "start": [[0, 0], [1, 1]]}
+  {"kind": "line", "id": "l", "style": "segment", "start": [[0, 0], [1, 1]], "colour": "purple"},
+  {"kind": "point", "id": "q", "label": "Q", "shape": "triangle", "colour": "blue", "size": "large"}
 ]
 ```
 
@@ -531,6 +559,7 @@ Backup and restore copy everything, including the stored variants.
 | No set of variable values satisfies the condition | The condition is never true for your variables; loosen it or widen the ranges. |
 | Rule …: must refer to an element id of a suitable kind | The rule's `element` doesn't match an element id, or is the wrong kind (e.g. a point set rule on a point). |
 | Element id … must be a lower-case letter… | Ids are lower case, start with a letter, and have at most 16 letters and digits. |
+| ….shape (or colour, size) must be one of: … | Use one of the listed values, or leave the setting out for the default. |
 | The JSON … is not valid | Fix the JSON under **Advanced: edit JSON**; the board editor resumes when it is valid. |
 | Please place every point before submitting | Shown to students: every point and set must be placed. |
 | Draft with AI is not shown | AI must be set up for the site (a provider with Generate text), allowed in the course, and "Draft questions with AI" on in the plugin settings. |

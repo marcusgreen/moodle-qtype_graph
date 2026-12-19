@@ -55,6 +55,75 @@ const el = (tag, attrs = {}, parent = null) => {
     return node;
 };
 
+/** Marker colours, chosen to show clearly on white and differ in lightness. */
+export const COLOURS = {
+    red: '#c7254e',
+    blue: '#0f6cbf',
+    green: '#357a32',
+    purple: '#6f42c1',
+    orange: '#b35900',
+    black: '#343a40',
+};
+
+/** Marker radius for each size. */
+const SIZES = {small: 4, medium: 6, large: 9};
+
+/**
+ * Draw a marker of a given shape centred on (cx, cy).
+ *
+ * @param {SVGElement} parent
+ * @param {string} shape circle|square|triangle|diamond|star|cross
+ * @param {number} cx
+ * @param {number} cy
+ * @param {number} r radius: the shapes are sized to look about as big as a circle of this radius
+ * @param {string} cls class
+ * @returns {SVGElement}
+ */
+export const marker = (parent, shape, cx, cy, r, cls) => {
+    const poly = (points) => el('path', {
+        d: 'M' + points.map(([x, y]) => `${(cx + x).toFixed(2)},${(cy + y).toFixed(2)}`).join(' L') + ' Z',
+        'class': cls,
+    }, parent);
+    switch (shape) {
+        case 'square':
+            return el('rect', {x: cx - r * 0.9, y: cy - r * 0.9, width: r * 1.8, height: r * 1.8, 'class': cls}, parent);
+        case 'diamond':
+            return poly([[0, -r * 1.3], [r * 1.3, 0], [0, r * 1.3], [-r * 1.3, 0]]);
+        case 'triangle':
+            return poly([[0, -r * 1.3], [r * 1.2, r * 0.85], [-r * 1.2, r * 0.85]]);
+        case 'star': {
+            const points = [];
+            for (let i = 0; i < 10; i++) {
+                const radius = i % 2 ? r * 0.65 : r * 1.45;
+                const angle = Math.PI * i / 5 - Math.PI / 2;
+                points.push([radius * Math.cos(angle), radius * Math.sin(angle)]);
+            }
+            return poly(points);
+        }
+        case 'cross':
+            return el('path', {
+                d: `M${cx - r},${cy - r} L${cx + r},${cy + r} M${cx + r},${cy - r} L${cx - r},${cy + r}`,
+                'class': `${cls} qtype_graph-shape-cross`,
+                'stroke-width': Math.max(2, r * 0.6),
+            }, parent);
+        default:
+            return el('circle', {cx, cy, r, 'class': cls}, parent);
+    }
+};
+
+/**
+ * Apply an element's colour to a marker or line. Inline style, so it wins over the stylesheet.
+ *
+ * @param {SVGElement} node
+ * @param {string|undefined} colour key of COLOURS
+ * @param {string} part fill or stroke
+ */
+const colourise = (node, colour, part) => {
+    if (colour && COLOURS[colour]) {
+        node.style[part] = COLOURS[colour];
+    }
+};
+
 /**
  * Format a number for labels.
  *
@@ -210,16 +279,20 @@ export default class SvgRenderer {
 
         this.model.fixed.forEach((def) => {
             if (def.kind === 'function' && def.points) {
-                this.drawCurve(def.points, g);
+                colourise(this.drawCurve(def.points, g), def.colour, 'stroke');
             } else if (def.kind === 'fixedline' && def.points) {
                 // Editor only: a line whose ends use variables, drawn but not draggable.
                 this.drawLine(def.style, def.points[0], def.points[1], g, 'qtype_graph-line qtype_graph-locked');
             } else if (def.kind === 'fixedpoint' && def.at) {
                 const [px, py] = this.toPx(def.at);
-                el('circle', {cx: px, cy: py, r: def.locked ? 6 : 4,
-                    'class': 'qtype_graph-fixedpoint' + (def.locked ? ' qtype_graph-locked' : '')}, g);
+                const r = def.locked ? 6 : SIZES[def.size] || SIZES.small;
+                const m = marker(g, def.shape, px, py, r,
+                    'qtype_graph-fixedpoint' + (def.locked ? ' qtype_graph-locked' : ''));
+                if (!def.locked) {
+                    colourise(m, def.colour, def.shape === 'cross' ? 'stroke' : 'fill');
+                }
                 if (def.label) {
-                    el('text', {x: px + 6, y: py - 6, 'class': 'qtype_graph-label'}, g).textContent = def.label;
+                    el('text', {x: px + r + 2, y: py - r - 2, 'class': 'qtype_graph-label'}, g).textContent = def.label;
                 }
             }
         });
@@ -233,6 +306,7 @@ export default class SvgRenderer {
      *
      * @param {Array} points [x, y] or null
      * @param {SVGElement} g
+     * @returns {SVGElement} the path
      */
     drawCurve(points, g) {
         const b = this.model.board;
@@ -248,7 +322,7 @@ export default class SvgRenderer {
             d += `${pen ? 'L' : 'M'}${px.toFixed(2)},${py.toFixed(2)} `;
             pen = true;
         });
-        el('path', {d, 'class': 'qtype_graph-curve', 'clip-path': `url(#${this.clipId()})`}, g);
+        return el('path', {d, 'class': 'qtype_graph-curve', 'clip-path': `url(#${this.clipId()})`}, g);
     }
 
     /**
@@ -266,9 +340,10 @@ export default class SvgRenderer {
         if (def.kind === 'line' && points.length === 2) {
             this.drawLine(def.style, points[0], points[1], g, cls);
         }
+        const r = (SIZES[def.size] || SIZES.medium) + 2;
         points.forEach((p) => {
             const [px, py] = this.toPx(p);
-            el('circle', {cx: px, cy: py, r: 8, 'class': cls}, g);
+            marker(g, def.shape, px, py, r, cls);
         });
     }
 
@@ -280,6 +355,7 @@ export default class SvgRenderer {
      * @param {number[]} p1
      * @param {SVGElement} g
      * @param {string} cls
+     * @returns {SVGElement} the line
      */
     drawLine(style, p0, p1, g, cls) {
         const b = this.model.board;
@@ -297,7 +373,7 @@ export default class SvgRenderer {
         }
         const [x1, y1] = this.toPx(a);
         const [x2, y2] = this.toPx(z);
-        el('line', {x1, y1, x2, y2, 'class': cls, 'clip-path': `url(#${this.clipId()})`}, g);
+        return el('line', {x1, y1, x2, y2, 'class': cls, 'clip-path': `url(#${this.clipId()})`}, g);
     }
 
     /**
@@ -326,7 +402,7 @@ export default class SvgRenderer {
         this.model.items.forEach((item, id) => {
             const def = item.def;
             if (def.kind === 'line' && item.points[0] && item.points[1]) {
-                this.drawLine(def.style, item.points[0], item.points[1], g, 'qtype_graph-line');
+                colourise(this.drawLine(def.style, item.points[0], item.points[1], g, 'qtype_graph-line'), def.colour, 'stroke');
             }
             if (def.lock && item.points[0]) {
                 // Guide along the axis the point can still move on.
@@ -381,9 +457,14 @@ export default class SvgRenderer {
             'data-key': key,
             transform: `translate(${px},${py})`,
         }, g);
-        el('circle', {r: 14, 'class': 'qtype_graph-hit'}, h);
-        el('circle', {r: 6, 'class': 'qtype_graph-point'}, h);
-        el('text', {x: 9, y: -9, 'class': 'qtype_graph-label'}, h).textContent = label;
+        const r = SIZES[def.size] || SIZES.medium;
+        el('circle', {r: Math.max(14, r + 7), 'class': 'qtype_graph-hit'}, h);
+        const m = marker(h, def.shape, 0, 0, r, 'qtype_graph-point');
+        // The selected item keeps the stylesheet's highlight colour; tray points are hollow.
+        if (this.options.selected !== id) {
+            colourise(m, def.colour, def.shape === 'cross' || !p ? 'stroke' : 'fill');
+        }
+        el('text', {x: r + 3, y: -r - 3, 'class': 'qtype_graph-label'}, h).textContent = label;
         h.setAttribute('aria-label', p ? this.options.describe(label, p[0], p[1]) : label);
         if (this.options.readonly) {
             h.setAttribute('role', 'img');

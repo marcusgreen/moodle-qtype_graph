@@ -152,6 +152,9 @@ final class rule_test extends \advanced_testcase {
             'set min > max' => [['kind' => 'pointset', 'id' => 's', 'min' => 3, 'max' => 2]],
             'line style' => [['kind' => 'line', 'id' => 'l', 'style' => 'curve']],
             'function expr' => [['kind' => 'function', 'id' => 'f', 'expr' => 'x +']],
+            'unknown shape' => [['kind' => 'point', 'id' => 'a', 'shape' => 'hexagon']],
+            'unknown colour' => [['kind' => 'fixedpoint', 'id' => 'q', 'at' => [1, 1], 'colour' => 'pink']],
+            'unknown size' => [['kind' => 'line', 'id' => 'l', 'size' => 'huge']],
         ];
     }
 
@@ -165,6 +168,16 @@ final class rule_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->expectException(invalid_config_exception::class);
         element::create($config);
+    }
+
+    public function test_look_is_exported(): void {
+        $element = element::create(['kind' => 'point', 'id' => 'a', 'shape' => 'star', 'colour' => 'blue', 'size' => 'large']);
+        $data = $element->export_for_js(new evaluator(), \qtype_graph\local\board::normalise([]));
+        $this->assertSame(['star', 'blue', 'large'], [$data['shape'], $data['colour'], $data['size']]);
+        // Defaults are left out.
+        $plain = element::create(['kind' => 'point', 'id' => 'b'])
+            ->export_for_js(new evaluator(), \qtype_graph\local\board::normalise([]));
+        $this->assertArrayNotHasKey('shape', $plain);
     }
 
     public function test_expression_element_ids(): void {

@@ -7,25 +7,22 @@ expression, …), so any arrangement that meets the rules scores. Questions can 
 
 Status: **alpha (phase 1 scaffold)**. See [PLAN.md](PLAN.md) for the roadmap.
 
+- [User guide](docs/userdocs.md): what the plugin does and how to write questions.
+- [Developer guide](docs/devdocs.md): how it is built and how to extend it.
+
 ## Requirements
 
 Moodle 5.2 or later.
 
-## Authoring (phase 1)
+## Authoring
 
-Elements and rules are entered as JSON on the edit form, with help text showing
-each kind. A visual editor that writes the same JSON is planned.
-
-```json
-[
-  {"kind": "function", "id": "f", "expr": "a*x + b"},
-  {"kind": "point", "id": "p", "label": "P", "answer": [0, "b"]},
-  {"kind": "pointset", "id": "s", "min": 0, "max": 4},
-  {"kind": "line", "id": "l", "style": "segment"}
-]
-```
-
-Rule example: `point_on_function` with `{"element": "p", "expr": "a*x + b"}`.
+Questions are built on a **board editor** in the edit form: choose a tool and
+click to place points, point sets and lines, drag to set start positions and
+the model answer, and check the result with **Try it**. It also has starting
+templates, rule suggestions worked out from the answer, random variants drawn
+per variant, undo/redo, and **Draft with AI** (from a description, when the
+site has AI set up). Everything is stored as JSON that can also be edited
+directly. See the [user guide](docs/userdocs.md).
 
 Expressions use a built-in safe parser (`classes/local/evaluator.php`), never
 `eval()`. Comparisons have the usual precedence: `a_x + a_y > 2 && a_x != 0`.

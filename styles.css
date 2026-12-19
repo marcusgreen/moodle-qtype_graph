@@ -231,3 +231,31 @@
     stroke-width: 2;
     stroke-dasharray: 5 3;
 }
+
+/* Cross markers are drawn with strokes, not fills. */
+.que.graph .qtype_graph-shape-cross,
+.qtype_graph-editor-board .qtype_graph-shape-cross {
+    fill: none;
+    stroke: #c7254e;
+    stroke-linecap: round;
+}
+
+.que.graph .qtype_graph-fixedpoint.qtype_graph-shape-cross,
+.qtype_graph-editor-board .qtype_graph-fixedpoint.qtype_graph-shape-cross {
+    stroke: #343a40;
+}
+
+.que.graph .qtype_graph-selected .qtype_graph-shape-cross,
+.qtype_graph-editor-board .qtype_graph-selected .qtype_graph-shape-cross {
+    stroke: #0f6cbf;
+}
+
+.que.graph .qtype_graph-model.qtype_graph-shape-cross,
+.qtype_graph-editor-board .qtype_graph-model.qtype_graph-shape-cross {
+    stroke: #357a32;
+}
+
+.que.graph .qtype_graph-ghost.qtype_graph-shape-cross,
+.qtype_graph-editor-board .qtype_graph-ghost.qtype_graph-shape-cross {
+    stroke: #6a737b;
+}
