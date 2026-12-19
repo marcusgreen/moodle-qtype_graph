@@ -18,7 +18,9 @@
  * Creates five sample graph questions in a course question bank, and a quiz using them.
  *
  * Development tool for demo sites, not part of the plugin. Usage:
- *   php question/type/graph/tools/samples.php <courseid> <qbankid>
+ *   php question/type/graph/tools/samples.php <courseid> <qbankid> [examples|easy]
+ * "examples" (the default) shows the range of the question type; "easy" is five
+ * very simple questions for beginners.
  *
  * @package   qtype_graph
  * @copyright 2026 Marcus Green
@@ -38,9 +40,9 @@ $PAGE->set_context(context_system::instance());
 $PAGE->set_url('/');
 $PAGE->get_renderer('core');
 
-[, $courseid, $qbankid] = $argv + [null, 0, 0];
-if (!$courseid || !$qbankid) {
-    cli_error('Usage: php question/type/graph/tools/samples.php <courseid> <qbankid>');
+[, $courseid, $qbankid, $set] = $argv + [null, 0, 0, 'examples'];
+if (!$courseid || !$qbankid || !in_array($set, ['examples', 'easy'])) {
+    cli_error('Usage: php question/type/graph/tools/samples.php <courseid> <qbankid> [examples|easy]');
 }
 $qbankcm = get_coursemodule_from_instance('qbank', $qbankid, $courseid, false, MUST_EXIST);
 $category = question_get_default_category(context_module::instance($qbankcm->id)->id, true);
@@ -139,6 +141,107 @@ $questions = [
     ],
 ];
 
+// Very easy questions: one action each, a small board with positive numbers, plain words.
+$easyboard = ['xmin' => 0, 'xmax' => 10, 'ymin' => 0, 'ymax' => 10, 'xstep' => 1, 'ystep' => 1, 'snap' => 1,
+    'xlabel' => 'across', 'ylabel' => 'up', 'grid' => 1];
+$easy = [
+    [
+        'name' => 'Easy 1: Put the dot on (3, 4)',
+        'text' => '<p>Drag the red dot from under the graph to the point <strong>(3, 4)</strong>.</p>'
+            . '<p>Start at 0. Go <strong>3 across</strong>, then <strong>4 up</strong>.</p>',
+        'general' => '<p>(3, 4) means 3 across and 4 up. The first number is always across.</p>',
+        'board' => $easyboard,
+        'elements' => [
+            ['kind' => 'point', 'id' => 'p', 'label' => 'P', 'answer' => [3, 4]],
+        ],
+        'rules' => [
+            ['point_at', ['element' => 'p', 'x' => 3, 'y' => 4], 1.0,
+                'Not quite. Count 3 squares across first, then 4 squares up.'],
+        ],
+    ],
+    [
+        'name' => 'Easy 2: Plot two points',
+        'text' => '<p>Put dot A at <strong>(1, 2)</strong> and dot B at <strong>(5, 2)</strong>.</p>',
+        'general' => '<p>A is 1 across and 2 up. B is 5 across and 2 up, so B is level with A.</p>',
+        'board' => $easyboard,
+        'elements' => [
+            ['kind' => 'point', 'id' => 'a', 'label' => 'A', 'answer' => [1, 2]],
+            ['kind' => 'point', 'id' => 'b', 'label' => 'B', 'answer' => [5, 2]],
+        ],
+        'rules' => [
+            ['point_at', ['element' => 'a', 'x' => 1, 'y' => 2], 0.5, 'Dot A should be 1 across and 2 up.'],
+            ['point_at', ['element' => 'b', 'x' => 5, 'y' => 2], 0.5, 'Dot B should be 5 across and 2 up.'],
+        ],
+    ],
+    [
+        'name' => 'Easy 3: Put the dot on the line',
+        'text' => '<p>Drag the red dot so that it sits <strong>on the blue line</strong>.</p>'
+            . '<p>Any place on the line is right.</p>',
+        'general' => '<p>Every point on this line has the same number across and up, like (2, 2) or (7, 7).</p>',
+        'board' => $easyboard,
+        'elements' => [
+            ['kind' => 'function', 'id' => 'f', 'expr' => 'x'],
+            ['kind' => 'point', 'id' => 'p', 'label' => 'P', 'answer' => [4, 4]],
+        ],
+        'rules' => [
+            ['point_on_function', ['element' => 'p', 'expr' => 'x'], 1.0,
+                'The dot is not on the line yet. Move it until it touches the blue line.'],
+        ],
+    ],
+    [
+        'name' => 'Easy 4: Join the dots',
+        'text' => '<p>Drag the two ends of the red line so that it goes through <strong>both black dots</strong>.</p>',
+        'general' => '<p>Put one end of the line on each black dot.</p>',
+        'board' => $easyboard,
+        'elements' => [
+            ['kind' => 'fixedpoint', 'id' => 'q1', 'at' => [2, 1]],
+            ['kind' => 'fixedpoint', 'id' => 'q2', 'at' => [6, 5]],
+            ['kind' => 'line', 'id' => 'l', 'label' => 'L', 'style' => 'segment',
+                'start' => [[1, 8], [4, 8]], 'answer' => [[2, 1], [6, 5]]],
+        ],
+        'rules' => [
+            ['line_matches', ['element' => 'l', 'slope' => 1, 'intercept' => -1], 1.0,
+                'The line does not go through both dots yet. Put one end on each dot.'],
+        ],
+    ],
+    [
+        'name' => 'Easy 5: Make a flat line',
+        'text' => '<p>Drag the ends of the red line to make a <strong>flat</strong> line at <strong>3 up</strong>.</p>'
+            . '<p>Flat means it does not go up or down.</p>',
+        'general' => '<p>Both ends must be 3 up, for example (2, 3) and (8, 3).</p>',
+        'board' => $easyboard,
+        'elements' => [
+            ['kind' => 'line', 'id' => 'l', 'label' => 'L', 'style' => 'segment',
+                'start' => [[2, 7], [6, 9]], 'answer' => [[2, 3], [8, 3]]],
+        ],
+        'rules' => [
+            ['line_matches', ['element' => 'l', 'slope' => 0, 'intercept' => 3], 1.0,
+                'Make both ends 3 up, so the line is flat at 3.'],
+        ],
+    ],
+];
+$sets = [
+    'examples' => [
+        'name' => 'Graph question examples',
+        'intro' => '<p>Five examples of the graph question type: plotting points, marking roots, '
+            . 'drawing a line, a question with random variants, and a line of best fit.</p>',
+        'questions' => $questions,
+        'hints' => $hints,
+    ],
+    'easy' => [
+        'name' => 'Graph questions: easy start',
+        'intro' => '<p>Five easy questions to get used to graphs. Drag the dots and lines with the mouse, '
+            . 'or type the numbers under each graph.</p>',
+        'questions' => $easy,
+        'hints' => [
+            $p('<p>Read the message, move the dot or line, then press Check again.</p>'),
+            $p('<p>Count the squares: across first, then up.</p>'),
+        ],
+    ],
+];
+$questions = $sets[$set]['questions'];
+$hints = $sets[$set]['hints'];
+
 $qgen = (new testing_data_generator())->get_plugin_generator('core_question');
 $created = [];
 foreach ($questions as $q) {
@@ -154,7 +257,7 @@ foreach ($questions as $q) {
         'ruletype' => [], 'ruleconfig' => [], 'rulefraction' => [], 'rulefeedback' => [],
         'hint' => $hints, 'hintshownumcorrect' => [1, 1], 'hintclearwrong' => [1, 1],
         'penalty' => 0.3333333,
-    ];
+    ] + ($q['board'] ?? []);
     $rules = [];
     foreach ($q['rules'] as $i => [$type, $config, $fraction, $feedback]) {
         $overrides['ruletype'][$i] = $type;
@@ -173,7 +276,7 @@ foreach ($questions as $q) {
     }
     // Same checks as saving the form.
     $def = \qtype_graph\local\definition::build(
-        [],
+        $q['board'] ?? [],
         $overrides['variables'],
         '',
         $overrides['numvariants'],
@@ -193,9 +296,8 @@ foreach ($questions as $q) {
 $gen = new testing_data_generator();
 $quiz = $gen->create_module('quiz', [
     'course' => $courseid,
-    'name' => 'Graph question examples',
-    'intro' => '<p>Five examples of the graph question type: plotting points, marking roots, '
-        . 'drawing a line, a question with random variants, and a line of best fit.</p>',
+    'name' => $sets[$set]['name'],
+    'intro' => $sets[$set]['intro'],
     'introformat' => FORMAT_HTML,
     'preferredbehaviour' => 'interactive',
     'questionsperpage' => 1,

@@ -201,6 +201,10 @@ export default class SvgRenderer {
             const [, py] = this.toPx([ax, y]);
             el('text', {x: axpx - 4, y: py + 4, 'class': 'qtype_graph-tick', 'text-anchor': 'end'}, g).textContent = fmt(y);
         });
+        // One 0 where the axes cross, when both axes are at zero.
+        if (ax === 0 && ay === 0) {
+            el('text', {x: axpx - 4, y: aypx + 14, 'class': 'qtype_graph-tick', 'text-anchor': 'end'}, g).textContent = '0';
+        }
         el('text', {x: right, y: aypx - 6, 'class': 'qtype_graph-axislabel', 'text-anchor': 'end'}, g).textContent = b.xlabel;
         el('text', {x: axpx + 6, y: top + 12, 'class': 'qtype_graph-axislabel'}, g).textContent = b.ylabel;
 
