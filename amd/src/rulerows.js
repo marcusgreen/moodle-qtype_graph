@@ -105,6 +105,15 @@ export default class RuleRows {
             }
             row.type.value = rule.type;
             row.config.value = JSON.stringify(rule.config);
+            if (typeof rule.fraction === 'number') {
+                const option = [...row.fraction.options].find((o) => Math.abs(parseFloat(o.value) - rule.fraction) < 1e-6);
+                if (option) {
+                    row.fraction.value = option.value;
+                }
+            }
+            if (rule.feedback) {
+                this.setFeedback(row.index, rule.feedback);
+            }
             row.type.dispatchEvent(new Event('change', {bubbles: true}));
             added++;
         });
@@ -122,18 +131,30 @@ export default class RuleRows {
             r.type.value = '';
             r.config.value = '';
             r.fraction.value = r.fraction.options[0].value;
-            const feedback = this.form.elements[`rulefeedback[${r.index}][text]`];
-            if (feedback) {
-                const editor = window.tinymce && window.tinymce.get(feedback.id);
-                if (editor) {
-                    editor.setContent('');
-                }
-                feedback.value = '';
-            }
+            this.setFeedback(r.index, '');
         });
         const added = this.add(rules);
         this.updateTotal();
         return added;
+    }
+
+    /**
+     * Set a rule's "feedback if not met", in its editor if it has one.
+     *
+     * @param {number} index rule row
+     * @param {string} text plain text
+     */
+    setFeedback(index, text) {
+        const feedback = this.form.elements[`rulefeedback[${index}][text]`];
+        if (!feedback) {
+            return;
+        }
+        const html = text ? `<p>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>` : '';
+        const editor = window.tinymce && window.tinymce.get(feedback.id);
+        if (editor) {
+            editor.setContent(html);
+        }
+        feedback.value = html;
     }
 
     /**

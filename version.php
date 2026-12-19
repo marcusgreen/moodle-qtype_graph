@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'qtype_graph';
-$plugin->version   = 2026121901;
+$plugin->version   = 2026121902;
 $plugin->requires  = 2026041000;
 $plugin->maturity  = MATURITY_ALPHA;
 $plugin->release   = '0.1.0';

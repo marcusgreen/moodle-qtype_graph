@@ -32,4 +32,11 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'moodle/question:add, moodle/question:editmine, moodle/question:editall',
     ],
+    'qtype_graph_draft' => [
+        'classname' => \qtype_graph\external\draft::class,
+        'description' => 'Draft a graph question\'s board, rules and variables with AI from a description.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'moodle/question:add, moodle/question:editmine, moodle/question:editall',
+    ],
 ];

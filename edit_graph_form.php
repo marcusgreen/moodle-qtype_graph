@@ -120,6 +120,7 @@ class qtype_graph_edit_form extends question_edit_form {
                 'data-region' => 'qtype_graph-editor-root',
                 'data-contextid' => $this->context->id,
                 'data-questionid' => (int) ($this->question->id ?? 0),
+                'data-aibackend' => $this->ai_backend_name(),
             ])
         );
         $mform->addHelpButton('editor', 'editor', 'qtype_graph');
@@ -173,6 +174,19 @@ class qtype_graph_edit_form extends question_edit_form {
 
         $this->add_combined_feedback_fields(true);
         $this->add_interactive_settings(true, true);
+    }
+
+    /**
+     * The AI system to draft with, if drafting is on and available to this user here.
+     *
+     * @return string backend name, or '' if not available.
+     */
+    protected function ai_backend_name(): string {
+        if (!get_config('qtype_graph', 'aidraft')) {
+            return '';
+        }
+        $backend = \qtype_graph\local\ai\backend::get();
+        return $backend->get_unavailable_reason($this->context) === null ? $backend->get_name() : '';
     }
 
     #[\Override]

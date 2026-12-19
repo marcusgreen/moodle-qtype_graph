@@ -39,11 +39,16 @@ import {plainCurves, suggestRules} from 'qtype_graph/suggest';
 import RuleRows from 'qtype_graph/rulerows';
 import presets from 'qtype_graph/presets';
 import Notification from 'core/notification';
+import Policy from 'core_ai/policy';
+import PolicyModal from 'core_ai/policymodal';
+import CustomEvents from 'core/custom_interaction_events';
 import Templates from 'core/templates';
 import Ajax from 'core/ajax';
 import {getStrings} from 'core/str';
 
 const BOARD_FIELDS = ['xmin', 'xmax', 'ymin', 'ymax', 'xstep', 'ystep', 'snap'];
+/** Form fields undo restores, besides elements and rule rows. */
+const SNAPSHOT_FIELDS = ['variables', 'variantcondition', 'numvariants', ...BOARD_FIELDS, 'xlabel', 'ylabel'];
 const TOOLS = ['select', 'point', 'pointset', 'line', 'segment', 'ray', 'fixedpoint'];
 const KINDS = ['point', 'pointset', 'line', 'fixedpoint', 'function'];
 const STYLES = ['line', 'segment', 'ray'];
@@ -69,6 +74,8 @@ const loadStrings = async() => {
         'rulemet', 'rulenotmet', 'elementsjson', 'ruleno', 'variables', 'board', 'numvariants', 'editorlocked',
         'undo', 'redo', 'undone', 'redone', 'presetreplace', 'presetreplacetitle', 'presetapplied', 'presetuse',
         ...presets.flatMap((p) => [`preset_${p.key}`, `preset_${p.key}_desc`]),
+        'aidrafting', 'aidrafted', 'aidraftedproblems', 'aifailed', 'aiusetext', 'aisuggestedtext',
+        'aireplace', 'aireplacetitle', 'aiuse',
     ];
     // Strings with several values get {name} placeholders.
     const objectkeys = [
@@ -184,13 +191,14 @@ class Editor {
     /**
      * @param {HTMLElement} root the editor's element
      * @param {HTMLFormElement} form the question form
-     * @param {object} ids contextid and questionid (0 for a new question), for the preview service
+     * @param {object} ids contextid, questionid (0 for a new question) and aibackend (empty if AI drafting is unavailable)
      */
     constructor(root, form, ids) {
         this.root = root;
         this.form = form;
         this.contextid = ids.contextid;
         this.questionid = ids.questionid;
+        this.aibackend = ids.aibackend;
         this.variant = 1;
         this.numvariants = 1;
         this.vars = {};
@@ -381,6 +389,15 @@ class Editor {
                 this.preview();
                 return;
             }
+            if (e.target.closest('[data-action="aidraft"]')) {
+                this.aiDraft();
+                return;
+            }
+            if (e.target.closest('[data-action="aiusetext"]')) {
+                this.setQuestionText(this.aiQuestionText);
+                this.root.querySelector('[data-region="aitext"]').hidden = true;
+                return;
+            }
             if (e.target.closest('[data-action="undo"]')) {
                 this.travel(true);
                 return;
@@ -565,7 +582,7 @@ class Editor {
         return JSON.stringify({
             elements: this.textarea.value,
             rules: this.rules.rows().map((r) => [r.type.value, r.config.value, r.fraction.value]),
-            fields: ['variables', 'variantcondition', 'numvariants'].map((name) => (f[name] ? f[name].value : '')),
+            fields: SNAPSHOT_FIELDS.map((name) => (f[name] ? f[name].value : '')),
         });
     }
 
@@ -607,7 +624,7 @@ class Editor {
             }
         });
         const f = this.form.elements;
-        ['variables', 'variantcondition', 'numvariants'].forEach((name, i) => {
+        SNAPSHOT_FIELDS.forEach((name, i) => {
             if (f[name]) {
                 f[name].value = state.fields[i];
             }
@@ -627,6 +644,147 @@ class Editor {
     renderHistory() {
         this.root.querySelector('[data-action="undo"]').disabled = this.history.undo.length === 0;
         this.root.querySelector('[data-action="redo"]').disabled = this.history.redo.length === 0;
+    }
+
+    /**
+     * Draft the question with AI from the teacher's description. Core AI asks
+     * for its policy to be accepted first.
+     */
+    async aiDraft() {
+        const description = this.root.querySelector('[data-region="aidescription"]').value.trim();
+        if (!description) {
+            return;
+        }
+        const status = this.root.querySelector('[data-region="aistatus"]');
+        const button = this.root.querySelector('[data-action="aidraft"]');
+        button.disabled = true;
+        status.textContent = str('aidrafting');
+        if (this.aibackend === 'core_ai_subsystem' && !await Policy.getPolicyStatus(M.cfg.userId)) {
+            button.disabled = false;
+            status.textContent = '';
+            const policyModal = await PolicyModal.create();
+            policyModal.getModal().on(CustomEvents.events.activate, policyModal.getActionSelector('save'),
+                () => this.aiDraft());
+            return;
+        }
+        let result;
+        try {
+            [result] = await Promise.all(Ajax.call([{
+                methodname: 'qtype_graph_draft',
+                args: {contextid: this.contextid, description},
+            }]));
+        } catch (e) {
+            Notification.exception(e);
+            status.textContent = '';
+            return;
+        } finally {
+            button.disabled = false;
+        }
+        if (result.error) {
+            status.textContent = result.error;
+            return;
+        }
+        if (this.elements.length) {
+            try {
+                await Notification.saveCancelPromise(str('aireplacetitle'), str('aireplace'), str('aiuse'));
+            } catch (e) {
+                status.textContent = '';
+                return;
+            }
+        }
+        this.applyDraft(result);
+        status.textContent = result.problems.length ? str('aidraftedproblems') : str('aidrafted');
+        this.say(status.textContent);
+    }
+
+    /**
+     * Fill the form from an AI draft.
+     *
+     * @param {object} draft result of qtype_graph_draft
+     */
+    applyDraft(draft) {
+        this.checkpoint();
+        const f = this.form.elements;
+        const board = JSON.parse(draft.board || '{}');
+        [...BOARD_FIELDS, 'xlabel', 'ylabel'].forEach((name) => {
+            if (board[name] !== undefined && f[name]) {
+                f[name].value = board[name];
+            }
+        });
+        if (f.variables) {
+            f.variables.value = draft.variables;
+        }
+        if (f.variantcondition) {
+            f.variantcondition.value = '';
+        }
+        if (f.numvariants) {
+            f.numvariants.value = draft.numvariants;
+        }
+        this.rules.replace(draft.rules.map((r) => ({
+            type: r.type,
+            config: JSON.parse(r.config),
+            fraction: r.fraction,
+            feedback: r.feedback,
+        })));
+        this.elements = JSON.parse(draft.elements);
+        this.selected = null;
+        this.variant = 1;
+        this.valid = true;
+        this.writeJson();
+        this.renderAll();
+
+        // Question text: fill an empty one, otherwise offer it.
+        const textbox = this.root.querySelector('[data-region="aitext"]');
+        this.aiQuestionText = draft.questiontext;
+        textbox.hidden = true;
+        if (draft.questiontext) {
+            if (this.questionTextIsEmpty()) {
+                this.setQuestionText(draft.questiontext);
+            } else {
+                textbox.replaceChildren();
+                const label = document.createElement('div');
+                label.textContent = str('aisuggestedtext');
+                const quote = document.createElement('blockquote');
+                quote.className = 'border-start ps-2 my-1';
+                quote.textContent = draft.questiontext.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+                const use = document.createElement('button');
+                use.type = 'button';
+                use.className = 'btn btn-secondary btn-sm';
+                use.dataset.action = 'aiusetext';
+                use.textContent = str('aiusetext');
+                textbox.append(label, quote, use);
+                textbox.hidden = false;
+            }
+        }
+    }
+
+    /**
+     * Whether the question text editor is empty.
+     *
+     * @returns {boolean}
+     */
+    questionTextIsEmpty() {
+        const area = this.form.elements['questiontext[text]'];
+        const editor = area && window.tinymce && window.tinymce.get(area.id);
+        const html = editor ? editor.getContent() : (area ? area.value : '');
+        return html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, '').trim() === '';
+    }
+
+    /**
+     * Set the question text, in its editor if it has one.
+     *
+     * @param {string} html
+     */
+    setQuestionText(html) {
+        const area = this.form.elements['questiontext[text]'];
+        if (!area) {
+            return;
+        }
+        const editor = window.tinymce && window.tinymce.get(area.id);
+        if (editor) {
+            editor.setContent(html);
+        }
+        area.value = html;
     }
 
     /**
@@ -1413,6 +1571,7 @@ export const init = async() => {
     await loadStrings();
     const context = {
         uid: `qgt${Math.random().toString(36).slice(2, 8)}`,
+        ai: !!mount.dataset.aibackend,
         tools: TOOLS.map((name) => ({name, label: str(`tool_${name}`)})),
         presets: presets.map((p) => ({key: p.key, label: str(`preset_${p.key}`), description: str(`preset_${p.key}_desc`)})),
         modes: ['start', 'answer', 'try'].map((name) => ({name, label: str(`mode_${name}`)})),
@@ -1424,6 +1583,7 @@ export const init = async() => {
     const editor = new Editor(root, form, {
         contextid: Number(mount.dataset.contextid),
         questionid: Number(mount.dataset.questionid) || 0,
+        aibackend: mount.dataset.aibackend || '',
     });
     editor.say(str('editorhelp_select'));
 };

@@ -24,6 +24,7 @@
     * tools - list of {name, label}
     * modes - list of {name, label}
     * presets - list of {key, label, description}
+    * ai - whether drafting with AI is available
 
     The editor fills in the variant switcher, problems and Try it results.
 
@@ -32,10 +33,24 @@
         "uid": "qge1",
         "tools": [{"name": "select", "label": "Select"}, {"name": "point", "label": "Point"}],
         "presets": [{"key": "plotline", "label": "Plot a line", "description": "Two points on y = 2x - 3"}],
+        "ai": true,
         "modes": [{"name": "start", "label": "Start"}, {"name": "answer", "label": "Answer"}, {"name": "try", "label": "Try it"}]
     }
 }}
 <div class="qtype_graph-editor" data-region="qtype_graph-editor">
+    {{#ai}}
+    <details class="qtype_graph-ai card card-body p-2 mb-2" data-region="ai">
+        <summary class="fw-bold">{{#str}} aidraft, qtype_graph {{/str}}</summary>
+        <label for="{{uid}}-aidescription" class="form-label small mt-2 mb-1">{{#str}} aidescription, qtype_graph {{/str}}</label>
+        <textarea class="form-control form-control-sm" id="{{uid}}-aidescription" rows="3" maxlength="2000"
+                  data-region="aidescription" placeholder="{{#str}} aidescriptionplaceholder, qtype_graph {{/str}}"></textarea>
+        <div class="d-flex align-items-center gap-2 mt-2">
+            <button type="button" class="btn btn-primary btn-sm" data-action="aidraft">{{#str}} aidraft, qtype_graph {{/str}}</button>
+            <span class="small" data-region="aistatus" aria-live="polite"></span>
+        </div>
+        <div data-region="aitext" class="small mt-2" hidden></div>
+    </details>
+    {{/ai}}
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
         <label for="{{uid}}-presets" class="small mb-0">{{#str}} presets, qtype_graph {{/str}}</label>
         <select class="form-select form-select-sm custom-select w-auto" id="{{uid}}-presets" data-region="presets">

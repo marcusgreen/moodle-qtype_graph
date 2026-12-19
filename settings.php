@@ -35,4 +35,20 @@ if ($ADMIN->fulltree) {
             'jsxgraph' => new lang_string('renderer_jsxgraph', 'qtype_graph'),
         ]
     ));
+    $settings->add(new admin_setting_configcheckbox(
+        'qtype_graph/aidraft',
+        new lang_string('aidraftsetting', 'qtype_graph'),
+        new lang_string('aidraftsetting_desc', 'qtype_graph'),
+        1
+    ));
+    $settings->add(new admin_setting_configselect(
+        'qtype_graph/aibackend',
+        new lang_string('aibackend', 'qtype_graph'),
+        new lang_string('aibackend_desc', 'qtype_graph'),
+        'core_ai_subsystem',
+        [
+            'core_ai_subsystem' => new lang_string('aibackend_core', 'qtype_graph'),
+            'local_ai_manager' => new lang_string('aibackend_local', 'qtype_graph'),
+        ]
+    ));
 }

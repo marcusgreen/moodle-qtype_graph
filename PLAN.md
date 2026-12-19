@@ -243,7 +243,7 @@ Steps:
 | **E2** ✅ | "Suggest marking rules" from the answers (point on a drawn curve → any point on curve, else exact position; line → slope/intercept or x = a; set → unordered, plus count and all-on-curve as options). Rules already in the form are marked "already added". Ticked ones fill blank rule rows and weights are shared evenly. Instead of sliders: a live total under Marking rules (red unless 100%) and a "Share weights evenly" button. Uses `amd/src/expression.js`, a JS mirror of the PHP evaluator (27-case parity check), which also draws curves in x alone in the editor. |
 | **E3** ✅ | `qtype_graph_preview` web service (contextid + raw form values, like brickbuild `get_preview`) built on a shared `local\definition` that form validation now uses too, so both report the same problems, keyed by form field. Uses the saved variants while their definition is unchanged, otherwise seeded (repeatable) ones. Editor: values and curves that use variables drawn for the variant shown (locked, not draggable), variant switcher with the variables listed, problems box above the board, and a Try it mode with live ✓/✗ per rule and the score. |
 | **E4** ✅ | Templates menu (plot a line, draw a line, mark the roots, find the vertex, line of best fit, random line with variables; each checked by the server rules), with a confirm dialog before replacing work. Undo/redo (buttons, Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z outside text boxes) over elements, rule rows and variables, 50 steps. A point with one coordinate given by a variable is drawn for the variant and drags along the other axis only, with a dashed guide; the variable stays in the JSON. Coordinate boxes suggest the question's variable names. |
-| **E5** | AI draft from a description (ai_image.js pattern, validated like any save); optional background image via local_imageeditor. |
+| **E5** ✅ (AI drafting) | "Draft with AI": the teacher's description goes to the core AI subsystem (generate text) or local_ai_manager (purpose questiongeneration), chosen in the settings like local_imageeditor. The reply (JSON only) is normalised and checked with local\definition; problems are sent back once for a fix. The draft fills board settings, elements, rules (weights, feedback), variables and the question text (or offers it), as one undo step. AI policy asked for first with core AI. Background image (local_imageeditor) moved to later. |
 
 ## 8. PHP classes / files
 
@@ -339,8 +339,8 @@ table fallback, SVG renderer with drag/keyboard/tray/add-remove, JSON edit form 
 validation (model answer must score 100% in every variant) and static preview,
 backup/restore, privacy, admin renderer setting, PHPUnit (67 tests), CI workflow.
 
-E1–E4 editor built and checked in a browser with tools/e1check.js (18 checks), e2check.js (17), e3check.js (15) and e4check.js (17), Playwright, run after ./login.sh.
+E1–E5 editor built and checked in a browser with tools/e1check.js (18 checks), e2check.js (17), e3check.js (15), e4check.js (17) and e5check.js (12, one real AI request), Playwright, run after ./login.sh.
 
-Not done: editor step E5 (see 7b); preview of curves/variables in form (needs web
+Not done: background image for the editor (was part of E5); preview of curves/variables in form (needs web
 service); Moodle App board (handler shows coordinate table only; bundle step TODO);
 Behat not yet run; XML import/export (Phase 2).

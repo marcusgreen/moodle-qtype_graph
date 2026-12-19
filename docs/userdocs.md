@@ -99,6 +99,34 @@ students will do.
 
 ![The board editor in Answer mode](images/editor-overview.png)
 
+#### Draft with AI
+
+If your site has AI set up, **Draft with AI** above the toolbar turns a
+description in your own words into a draft question. For example:
+
+> Students drag a line to show y = mx + 2, where the gradient m is different
+> for each student.
+
+Press **Draft with AI**. After a few seconds the board, the marking rules
+(with weights and feedback), any variables and the board ranges are filled
+in. If the question text is empty it is filled in too; otherwise the
+suggested text is shown with a **Use this question text** button.
+
+![A draft from the description above: a line, a variable m and two rules](images/editor-ai.png)
+
+Before it is shown to you, the draft goes through the same checks as saving.
+If they find problems, the AI is asked once to fix them; anything still wrong
+is listed in the problems box above the board.
+
+**Always check the draft**, with **Try it** and in Answer mode: the AI can get
+the maths wrong in a way the checks can't see (for example a rule and a model
+answer that are both wrong). One **undo** takes the whole draft back, and
+nothing is saved until you save the question.
+
+Only your description is sent to the AI system; nothing about students or
+other questions. If the site uses Moodle's AI subsystem you are asked to
+accept its AI policy the first time.
+
 #### Start from a template
 
 The quickest way to start is **Start from a template**. Each template sets up
@@ -466,9 +494,17 @@ Expressions are worked out by the plugin itself, never run as code.
 | Setting | Meaning |
 |---------|---------|
 | Default renderer | Used by questions that don't choose one. SVG for now. |
+| Draft questions with AI | Show **Draft with AI** in the editor. On by default; it only appears when AI is available. |
+| AI system for drafting | The core AI subsystem (the providers under *Site administration → AI → AI providers*, which need **Generate text** enabled), or the AI manager plugin (`local_ai_manager`, purpose "question generation") if installed. |
+
+For the core AI subsystem, **Draft with AI** also needs AI tools turned on in
+the course. Each draft uses one request to the AI provider, or two when the
+first draft had problems.
 
 Privacy: the plugin stores no personal data of its own; answers are stored by
-the question engine like any other question type.
+the question engine like any other question type. Descriptions sent to draft
+questions are logged by the AI system that handles them, as for other AI
+features.
 
 Backup and restore copy everything, including the stored variants.
 
@@ -482,6 +518,8 @@ Backup and restore copy everything, including the stored variants.
 - Rule suggestions use plain-number answers only.
 - Undo does not cover the rule feedback editors or the board settings.
 - The JSXGraph renderer is not available yet.
+- AI drafts are only as good as the site's AI model; small models make more
+  mistakes.
 
 ## Troubleshooting
 
@@ -495,3 +533,6 @@ Backup and restore copy everything, including the stored variants.
 | Element id … must be a lower-case letter… | Ids are lower case, start with a letter, and have at most 16 letters and digits. |
 | The JSON … is not valid | Fix the JSON under **Advanced: edit JSON**; the board editor resumes when it is valid. |
 | Please place every point before submitting | Shown to students: every point and set must be placed. |
+| Draft with AI is not shown | AI must be set up for the site (a provider with Generate text), allowed in the course, and "Draft questions with AI" on in the plugin settings. |
+| The AI reply was not a question draft | The model replied with something other than the expected JSON. Try again; a clearer description helps. |
+| Draft applied, but it still has problems | Fix what is listed above the board, or undo and describe the question more precisely. |
