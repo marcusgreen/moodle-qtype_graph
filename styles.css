@@ -190,6 +190,25 @@
     stroke-width: 2;
 }
 
+.qtype_graph-editor-board .qtype_graph-locked {
+    stroke: #6f42c1;
+    stroke-width: 2;
+    stroke-dasharray: 2 2;
+    fill: #fff;
+}
+
+.qtype_graph-editor-board line.qtype_graph-locked {
+    fill: none;
+}
+
+.qtype_graph-editor-results .qtype_graph-met {
+    color: #357a32;
+}
+
+.qtype_graph-editor-results .qtype_graph-notmet {
+    color: #ca3120;
+}
+
 .que.graph .qtype_graph-ghost,
 .qtype_graph-editor-board .qtype_graph-ghost {
     fill: none;

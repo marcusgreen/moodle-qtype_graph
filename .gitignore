@@ -1,2 +1,3 @@
 tools/auth.json
 tools/shots/
+phpunit.xml

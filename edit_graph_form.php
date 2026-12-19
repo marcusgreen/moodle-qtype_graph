@@ -26,10 +26,8 @@
  */
 
 use qtype_graph\local\board;
-use qtype_graph\local\element\element;
-use qtype_graph\local\evaluator;
+use qtype_graph\local\definition;
 use qtype_graph\local\rule\rule;
-use qtype_graph\local\variants;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -118,7 +116,11 @@ class qtype_graph_edit_form extends question_edit_form {
             'static',
             'editor',
             get_string('editor', 'qtype_graph'),
-            '<div data-region="qtype_graph-editor-root"></div>'
+            html_writer::div('', '', [
+                'data-region' => 'qtype_graph-editor-root',
+                'data-contextid' => $this->context->id,
+                'data-questionid' => (int) ($this->question->id ?? 0),
+            ])
         );
         $mform->addHelpButton('editor', 'editor', 'qtype_graph');
         $PAGE->requires->js_call_amd('qtype_graph/editor', 'init');
@@ -227,113 +229,16 @@ class qtype_graph_edit_form extends question_edit_form {
     public function validation($data, $files) {
         $errors = parent::validation($data, $files);
         $formdata = (object) $data;
-
-        try {
-            $board = board::normalise(qtype_graph::board_from_form($formdata));
-        } catch (moodle_exception $e) {
-            $errors['xmin'] = $e->getMessage();
-            return $errors;
-        }
-
-        try {
-            $datasets = variants::generate(
-                variants::parse($data['variables'] ?? ''),
-                (int) ($data['numvariants'] ?? 1),
-                $data['variantcondition'] ?? ''
-            );
-        } catch (moodle_exception $e) {
-            $errors['variables'] = $e->getMessage();
-            return $errors;
-        }
-        if (($data['numvariants'] ?? 1) < 1 || ($data['numvariants'] ?? 1) > variants::MAX_VARIANTS) {
-            $errors['numvariants'] = get_string('errornumvariants', 'qtype_graph', variants::MAX_VARIANTS);
-        }
-
-        $elements = [];
-        $configs = json_decode($data['elementsjson'] ?? '', true);
-        if (!is_array($configs) || !array_is_list($configs)) {
-            $errors['elementsjson'] = get_string('errorjson', 'qtype_graph', json_last_error_msg());
-            return $errors;
-        }
-        try {
-            foreach ($configs as $config) {
-                $element = element::create(is_array($config) ? $config : []);
-                if (isset($elements[$element->id])) {
-                    throw new \qtype_graph\local\invalid_config_exception('errorelementduplicate', $element->id);
-                }
-                $elements[$element->id] = $element;
-            }
-        } catch (moodle_exception $e) {
-            $errors['elementsjson'] = $e->getMessage();
-            return $errors;
-        }
-        if (!array_filter($elements, fn($e) => $e->is_interactive())) {
-            $errors['elementsjson'] = get_string('errornointeractive', 'qtype_graph');
-            return $errors;
-        }
-
-        $rules = [];
-        $total = 0;
-        foreach (qtype_graph::rules_from_form($formdata) as $i => $data) {
-            if (!is_array($data['config'])) {
-                $errors["ruleconfig[$i]"] = get_string('errorjson', 'qtype_graph', json_last_error_msg());
-                continue;
-            }
-            try {
-                $rule = rule::create($data['type'], $data['config'], $elements);
-                $rule->fraction = $data['fraction'];
-                $rules[$i] = $rule;
-                $total += max(0, $data['fraction']);
-            } catch (moodle_exception $e) {
-                $errors["ruleconfig[$i]"] = $e->getMessage();
-            }
-        }
-        if ($errors) {
-            return $errors;
-        }
-        if (!$rules) {
-            $errors['ruletype[0]'] = get_string('errornorules', 'qtype_graph');
-            return $errors;
-        }
-        if (abs($total - 1) > 1e-6) {
-            $errors['rulefraction[0]'] = get_string('errorfractionsum', 'qtype_graph', format_float($total * 100, 2));
-            return $errors;
-        }
-
-        // Every variant must evaluate, and if a model answer is given it must score 100%.
-        $question = new qtype_graph_question();
-        $question->board = $board;
-        $question->elements = $elements;
-        $question->rules = array_values($rules);
-        foreach ($datasets as $vars) {
-            $question->vars = $vars;
-            $ev = new evaluator($vars);
-            try {
-                foreach ($elements as $element) {
-                    $element->export_for_js($ev, $board);
-                    $element->model_value($ev);
-                }
-            } catch (moodle_exception $e) {
-                $errors['elementsjson'] = get_string(
-                    'errorinvariant',
-                    'qtype_graph',
-                    (object) ['vars' => json_encode($vars), 'error' => $e->getMessage()]
-                );
-                break;
-            }
-            $hasmodel = !array_filter($question->interactive_elements(), fn($e) => $e->model_value($ev) === null);
-            if ($hasmodel) {
-                [$fraction] = $question->grade_response($question->get_correct_response());
-                if ($fraction < 1 - 1e-6) {
-                    $errors['elementsjson'] = get_string(
-                        'errormodelanswer',
-                        'qtype_graph',
-                        (object) ['vars' => json_encode($vars), 'score' => format_float($fraction * 100, 2)]
-                    );
-                    break;
-                }
-            }
-        }
-        return $errors;
+        $definition = definition::build(
+            qtype_graph::board_from_form($formdata),
+            $data['variables'] ?? '',
+            $data['variantcondition'] ?? '',
+            (int) ($data['numvariants'] ?? 1),
+            $data['elementsjson'] ?? '',
+            qtype_graph::rules_from_form($formdata)
+        );
+        // Every variant must evaluate, and a complete model answer must score 100%.
+        $definition->check_variants();
+        return $errors + $definition->errors;
     }
 }

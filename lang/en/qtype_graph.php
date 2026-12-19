@@ -44,6 +44,9 @@ $string['editor_help'] = 'Build the question on the board.
 * Choose an element in the list to change its id, label and other settings.
 * "Suggest marking rules" works out rules from the answers you have set, for example "lies on the curve" for a point on a drawn curve. Ticked rules go into blank rule rows below, with the weights shared evenly.
 
+* Elements that use variables are drawn for the variant shown; use the arrows to step through variants.
+* Try it lets you answer as a student and shows which rules are met.
+
 Everything is saved in the JSON under "Advanced: edit JSON", which you can also edit directly.';
 $string['editoradded'] = '{$a} added.';
 $string['editoradvanced'] = 'Advanced: edit JSON';
@@ -61,6 +64,7 @@ $string['editorintray'] = 'Starts in the tray';
 $string['editorinvalidjson'] = 'The JSON under "Advanced: edit JSON" is not valid. Fix it to use the board editor.';
 $string['editorlabel'] = 'Label';
 $string['editorlinesecond'] = 'Now click the second point.';
+$string['editorlocked'] = 'uses variables: drawn for this variant, not draggable';
 $string['editormax'] = 'Most points';
 $string['editormin'] = 'Fewest points';
 $string['editormode'] = 'Mode';
@@ -120,6 +124,8 @@ $string['kind_point'] = 'Point';
 $string['kind_pointset'] = 'Point set';
 $string['mode_answer'] = 'Answer';
 $string['mode_start'] = 'Start';
+$string['mode_try'] = 'Try it';
+$string['nextvariant'] = 'Next variant';
 $string['numberofpoints'] = 'Number of points';
 $string['numvariants'] = 'Number of variants';
 $string['pleasecomplete'] = 'Please place every point before submitting.';
@@ -130,6 +136,7 @@ $string['pluginnameadding'] = 'Adding a graph question';
 $string['pluginnameediting'] = 'Editing a graph question';
 $string['pluginnamesummary'] = 'Students drag points and lines on a graph. Marked by flexible rules, with random variants.';
 $string['pointat'] = '{$a->label} at x {$a->x}, y {$a->y}';
+$string['previousvariant'] = 'Previous variant';
 $string['privacy:metadata'] = 'The graph question type does not store any personal data.';
 $string['removepoint'] = 'Remove point';
 $string['renderer'] = 'Renderer';
@@ -150,7 +157,9 @@ $string['ruleconfig_help'] = 'Settings for the rule, as a JSON object. "tol" (to
 $string['rulefailed'] = '{$a}: not met';
 $string['rulefeedback'] = 'Feedback if not met';
 $string['rulefraction'] = 'Weight';
+$string['rulemet'] = 'met';
 $string['ruleno'] = 'Rule {$a}';
+$string['rulenotmet'] = 'not met';
 $string['rulepassed'] = '{$a}: met';
 $string['rules'] = 'Marking rules';
 $string['ruletotal'] = 'Total weight of rules: {$a}%';
@@ -188,6 +197,11 @@ $string['tool_pointset'] = 'Point set';
 $string['tool_ray'] = 'Ray';
 $string['tool_segment'] = 'Segment';
 $string['tool_select'] = 'Select';
+$string['tryhelp'] = 'Try it: answer as a student would. Each rule shows whether it is met.';
+$string['trynoboard'] = 'Fix the problems listed above the board to try the question.';
+$string['trynotyet'] = 'Answer on the board: each rule then shows whether it is met.';
+$string['tryreset'] = 'Start again';
+$string['tryscore'] = 'Score: {$a}%';
 $string['variables'] = 'Variables';
 $string['variables_help'] = 'One variable per line. Each attempt uses one variant (set of values).
 
@@ -198,7 +212,9 @@ $string['variables_help'] = 'One variable per line. Each attempt uses one varian
 
 Use {a} in the question text and feedback, and a in expressions. Names x, y, e and pi are reserved.';
 $string['variantcondition'] = 'Condition';
-$string['variantcondition_help'] = 'Optional. Only variants that make this expression true are used, for example a != b is written as abs(a - b) > 0.';
+$string['variantcondition_help'] = 'Optional. Only variants that make this expression true are used, for example a != b, or a > 0 && b < 0.';
+$string['variantof'] = 'Variant {$a->k} of {$a->n}';
+$string['variants'] = 'Variants';
 $string['xlabel'] = 'x-axis label';
 $string['xmax'] = 'x maximum';
 $string['xmin'] = 'x minimum';

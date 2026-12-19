@@ -38,6 +38,7 @@ import {sample} from 'qtype_graph/expression';
 import {plainCurves, suggestRules} from 'qtype_graph/suggest';
 import RuleRows from 'qtype_graph/rulerows';
 import Templates from 'core/templates';
+import Ajax from 'core/ajax';
 import {getStrings} from 'core/str';
 
 const BOARD_FIELDS = ['xmin', 'xmax', 'ymin', 'ymax', 'xstep', 'ystep', 'snap'];
@@ -62,14 +63,15 @@ const loadStrings = async() => {
         'editorinvalidjson', 'editorusesvariables', 'editoriderror', 'editoradvanced', 'editorboard',
         'addpoint', 'removepoint', 'draggablepoint', 'editormodeis',
         'suggestnone', 'suggestmissing', 'suggestadd', 'suggestadded', 'suggestnorows', 'suggestalready',
-        'ruletotal', 'shareevenly',
+        'ruletotal', 'shareevenly', 'mode_try', 'tryhelp', 'tryscore', 'tryreset', 'trynoboard', 'trynotyet',
+        'rulemet', 'rulenotmet', 'elementsjson', 'ruleno', 'variables', 'board', 'numvariants', 'editorlocked',
     ];
     // Strings with several values get {name} placeholders.
     const objectkeys = [
         'suggest_point_on_function', 'suggest_point_at', 'suggest_line_matches', 'suggest_line_vertical',
-        'suggest_points_unordered', 'suggest_point_count', 'suggest_points_all_on',
+        'suggest_points_unordered', 'suggest_points_all_on', 'suggest_point_count', 'variantof',
     ];
-    const names = ['label', 'expr', 'x', 'y', 'm', 'c', 'points', 'n'];
+    const names = ['label', 'expr', 'x', 'y', 'm', 'c', 'points', 'n', 'k'];
     const param = Object.fromEntries(names.map((n) => [n, `{${n}}`]));
     const values = await getStrings([
         ...keys.map((key) => ({key, component: 'qtype_graph', param: '{a}'})),
@@ -178,10 +180,23 @@ class Editor {
     /**
      * @param {HTMLElement} root the editor's element
      * @param {HTMLFormElement} form the question form
+     * @param {object} ids contextid and questionid (0 for a new question), for the preview service
      */
-    constructor(root, form) {
+    constructor(root, form, ids) {
         this.root = root;
         this.form = form;
+        this.contextid = ids.contextid;
+        this.questionid = ids.questionid;
+        this.variant = 1;
+        this.numvariants = 1;
+        this.vars = {};
+        this.server = null;
+        this.serverById = {};
+        this.problems = [];
+        this.tryResponse = {};
+        this.tryResult = null;
+        this.previewSeq = 0;
+        this.previewTimer = null;
         this.textarea = form.elements.elementsjson;
         this.elements = [];
         this.valid = true;
@@ -201,9 +216,13 @@ class Editor {
             total: (percent) => str('ruletotal', percent),
             shareevenly: str('shareevenly'),
         });
+        this.tryRegion = root.querySelector('[data-region="tryresults"]');
+        this.authorSide = root.querySelector('[data-region="authorside"]');
+        this.problemRegion = root.querySelector('[data-region="problems"]');
         this.readJson();
         this.bind();
         this.renderAll();
+        this.preview();
     }
 
     /**
@@ -233,6 +252,83 @@ class Editor {
      */
     writeJson() {
         this.textarea.value = JSON.stringify(this.elements, null, 2);
+        this.schedulePreview();
+    }
+
+    /**
+     * Ask the server for a fresh preview shortly, once typing or dragging pauses.
+     */
+    schedulePreview() {
+        clearTimeout(this.previewTimer);
+        this.previewTimer = setTimeout(() => this.preview(), 400);
+    }
+
+    /**
+     * Get the board for the current variant from the server: values that use
+     * variables, problems found, and in Try it mode the result of each rule.
+     */
+    async preview() {
+        if (!this.valid) {
+            return;
+        }
+        const f = this.form.elements;
+        const value = (name) => (f[name] ? f[name].value : '');
+        const board = {};
+        [...BOARD_FIELDS, 'xlabel', 'ylabel'].forEach((name) => {
+            board[name] = value(name);
+        });
+        board.grid = gridBox(this.form) ? gridBox(this.form).checked : true;
+        const rules = this.rules.rows().filter((r) => r.type.value !== '').map((r) => ({
+            index: r.index,
+            type: r.type.value,
+            config: r.config.value,
+            fraction: parseFloat(r.fraction.value) || 0,
+        }));
+        const seq = ++this.previewSeq;
+        let result;
+        try {
+            [result] = await Promise.all(Ajax.call([{
+                methodname: 'qtype_graph_preview',
+                args: {
+                    contextid: this.contextid,
+                    questionid: this.questionid,
+                    board: JSON.stringify(board),
+                    variables: value('variables'),
+                    variantcondition: value('variantcondition'),
+                    numvariants: parseInt(value('numvariants'), 10) || 1,
+                    elements: this.textarea.value,
+                    rules,
+                    variant: this.variant,
+                    response: this.mode === 'try' ? JSON.stringify(this.tryResponse) : '',
+                },
+            }]));
+        } catch (e) {
+            window.console.warn('qtype_graph: preview failed', e);
+            return;
+        }
+        if (seq !== this.previewSeq) {
+            // A newer request is on its way.
+            return;
+        }
+        const hadServer = this.server !== null;
+        this.server = result.board ? JSON.parse(result.board) : null;
+        this.serverById = Object.fromEntries((this.server ? this.server.elements : []).map((e) => [e.id, e]));
+        this.numvariants = result.numvariants;
+        this.variant = result.variant;
+        this.vars = JSON.parse(result.vars || '{}');
+        this.problems = result.errors;
+        this.tryResult = result.fraction >= 0 ? result : null;
+        this.renderVariants();
+        this.renderProblems();
+        // Redraw only when the server's drawing is needed, so focus stays put while editing.
+        const needed = this.mode === 'try' ? !hadServer || !this.tryModel : this.boardDefs().locked.size > 0;
+        if (needed) {
+            this.renderBoard();
+            this.renderList();
+        }
+        if (this.mode === 'try') {
+            this.renderTryResults();
+        }
     }
 
     /**
@@ -266,10 +362,23 @@ class Editor {
             }
             const mode = e.target.closest('[data-mode]');
             if (mode) {
-                this.mode = mode.dataset.mode;
-                this.pending = null;
-                this.say(str('editormodeis', str(`mode_${this.mode}`)));
-                this.renderAll();
+                this.setMode(mode.dataset.mode);
+                return;
+            }
+            const step = e.target.closest('[data-action="prevvariant"], [data-action="nextvariant"]');
+            if (step) {
+                const n = this.variant + (step.dataset.action === 'nextvariant' ? 1 : -1);
+                this.variant = ((n - 1 + this.numvariants) % this.numvariants) + 1;
+                this.tryModel = null;
+                this.preview();
+                return;
+            }
+            if (e.target.closest('[data-action="tryreset"]')) {
+                this.tryResponse = {};
+                this.tryModel = null;
+                this.tryResult = null;
+                this.renderBoard();
+                this.renderTryResults();
                 return;
             }
             const item = e.target.closest('[data-select]');
@@ -305,10 +414,48 @@ class Editor {
         this.form.addEventListener('input', (e) => {
             if (BOARD_FIELDS.includes(e.target.name) || ['xlabel', 'ylabel'].includes(e.target.name)) {
                 this.renderBoard();
+                this.schedulePreview();
+            } else if (['variables', 'variantcondition', 'numvariants'].includes(e.target.name)
+                    || /^ruleconfig\[/.test(e.target.name)) {
+                this.schedulePreview();
             }
         });
+        this.form.addEventListener('change', (e) => {
+            if (/^rule(type|fraction)\[/.test(e.target.name || '')) {
+                this.schedulePreview();
+            }
+        });
+        this.textarea.addEventListener('input', () => this.schedulePreview());
         if (gridBox(this.form)) {
-            gridBox(this.form).addEventListener('change', () => this.renderBoard());
+            gridBox(this.form).addEventListener('change', () => {
+                this.renderBoard();
+                this.schedulePreview();
+            });
+        }
+    }
+
+    /**
+     * Switch between Start, Answer and Try it.
+     *
+     * @param {string} mode
+     */
+    setMode(mode) {
+        this.mode = mode;
+        this.pending = null;
+        this.tryResponse = {};
+        this.tryModel = null;
+        this.tryResult = null;
+        const trying = mode === 'try';
+        this.authorSide.hidden = trying;
+        this.tryRegion.hidden = !trying;
+        this.root.querySelectorAll('[data-tool]').forEach((b) => {
+            b.disabled = trying;
+        });
+        this.say(trying ? str('tryhelp') : str('editormodeis', str(`mode_${mode}`)));
+        this.renderAll();
+        if (trying) {
+            this.renderTryResults();
+            this.preview();
         }
     }
 
@@ -431,7 +578,43 @@ class Editor {
                     locked.add(e.id);
             }
         });
+        // Elements that use variables are drawn from the server's values for this variant.
+        this.elements.filter((e) => locked.has(e.id)).forEach((e) => elements.push(...this.lockedShapes(e)));
         return {elements, ghosts, locked};
+    }
+
+    /**
+     * Fixed shapes for an element that uses variables, from the server preview.
+     *
+     * @param {object} e element config
+     * @returns {Array} element definitions for the renderer, not draggable
+     */
+    lockedShapes(e) {
+        const srv = this.serverById[e.id];
+        if (!srv) {
+            return [];
+        }
+        const label = e.label || e.id;
+        const value = this.mode === 'start' ? srv.start : srv.model;
+        const point = (at, text) => ({id: `${e.id}~${text}`, kind: 'fixedpoint', interactive: false, locked: true,
+            label: text, at});
+        switch (e.kind) {
+            case 'function':
+                return srv.points ? [{id: e.id, kind: 'function', interactive: false, points: srv.points}] : [];
+            case 'fixedpoint':
+                return isPair(srv.at) ? [point(srv.at, label)] : [];
+            case 'point':
+                return isPair(value) ? [point(value, label)] : [];
+            case 'pointset':
+                return Array.isArray(value) ? value.filter(isPair).map((p, i) => point(p, `${label}${i + 1}`)) : [];
+            case 'line':
+                if (Array.isArray(value) && value.length === 2 && value.every(isPair)) {
+                    return [{id: e.id, kind: 'fixedline', interactive: false, style: e.style || 'line', points: value},
+                        point(value[0], `${label}1`), point(value[1], `${label}2`)];
+                }
+                return [];
+        }
+        return [];
     }
 
     /**
@@ -466,11 +649,17 @@ class Editor {
      */
     renderBoard() {
         const board = readBoard(this.form);
+        // Keep keyboard focus on the same handle across redraws.
+        const focusKey = this.renderer && this.boardRegion.contains(document.activeElement) ? this.renderer.focusKey : null;
         if (this.renderer) {
             this.renderer.destroy();
             this.renderer = null;
         }
         if (!board || !this.valid) {
+            return;
+        }
+        if (this.mode === 'try') {
+            this.renderTryBoard(focusKey);
             return;
         }
         const {elements, ghosts} = this.boardDefs();
@@ -494,8 +683,118 @@ class Editor {
             onSelect: (id) => this.select(id, false),
             onBoardClick: (x, y) => this.boardClick(x, y),
         });
+        this.renderer.focusKey = focusKey;
         this.renderer.render();
         this.boardRegion.classList.toggle('qtype_graph-placing', this.tool !== 'select');
+    }
+
+    /**
+     * Try it: the student's board from the server, for the current variant.
+     *
+     * @param {string|null} focusKey handle to keep focused
+     */
+    renderTryBoard(focusKey) {
+        if (!this.server) {
+            this.boardRegion.replaceChildren();
+            return;
+        }
+        if (!this.tryModel) {
+            this.tryModel = new Model(this.server);
+            this.tryModel.load(this.tryResponse);
+        }
+        this.model = this.tryModel;
+        this.renderer = new SvgRenderer(this.boardRegion, this.tryModel, {
+            readonly: false,
+            strings: {addpoint: str('addpoint'), removepoint: str('removepoint'), draggable: str('draggablepoint')},
+            describe: (label, x, y) => `${label} (${x}, ${y})`,
+            announce: (text) => this.say(text),
+            onChange: () => {
+                this.tryModel.items.forEach((item, id) => Object.assign(this.tryResponse, this.tryModel.fieldsFor(id)));
+                this.schedulePreview();
+            },
+        });
+        this.renderer.focusKey = focusKey;
+        this.renderer.render();
+    }
+
+    /**
+     * Try it: how each rule marks the response so far.
+     */
+    renderTryResults() {
+        const region = this.tryRegion;
+        region.replaceChildren();
+        const heading = document.createElement('h4');
+        heading.className = 'h6';
+        heading.textContent = str('mode_try');
+        region.appendChild(heading);
+        const note = (text, cls = 'small') => {
+            const p = document.createElement('p');
+            p.className = cls;
+            p.textContent = text;
+            region.appendChild(p);
+        };
+        if (!this.server) {
+            note(str('trynoboard'));
+        } else if (!this.tryResult) {
+            note(str('trynotyet'));
+        } else {
+            const names = Object.fromEntries(this.rules.rows().map((r) => [r.index,
+                `${str('ruleno', r.index + 1)}: ${r.type.selectedOptions[0] ? r.type.selectedOptions[0].text : r.type.value}`]));
+            const list = document.createElement('ul');
+            list.className = 'list-unstyled small mb-2';
+            this.tryResult.results.forEach((r) => {
+                const li = document.createElement('li');
+                li.className = r.passed ? 'qtype_graph-met' : 'qtype_graph-notmet';
+                li.textContent = `${r.passed ? '✓' : '✗'} ${names[r.index] || ''} – ${str(r.passed ? 'rulemet' : 'rulenotmet')}`
+                    + ` (${Math.round(r.fraction * 1000) / 10}%)`;
+                list.appendChild(li);
+            });
+            region.appendChild(list);
+            note(str('tryscore', Math.round(this.tryResult.fraction * 1000) / 10), 'fw-bold mb-2');
+        }
+        const reset = document.createElement('button');
+        reset.type = 'button';
+        reset.className = 'btn btn-secondary btn-sm';
+        reset.dataset.action = 'tryreset';
+        reset.textContent = str('tryreset');
+        region.appendChild(reset);
+    }
+
+    /**
+     * The variant switcher and the variables of the variant shown.
+     */
+    renderVariants() {
+        const group = this.root.querySelector('[data-region="variants"]');
+        const vars = this.root.querySelector('[data-region="vars"]');
+        group.hidden = this.numvariants < 2;
+        this.root.querySelector('[data-region="variantlabel"]').textContent =
+            str('variantof', {k: this.variant, n: this.numvariants});
+        vars.textContent = Object.entries(this.vars).map(([name, v]) => `${name} = ${v}`).join(', ');
+    }
+
+    /**
+     * Problems the server found, named by the form field they belong to.
+     */
+    renderProblems() {
+        const region = this.problemRegion;
+        region.replaceChildren();
+        region.hidden = this.problems.length === 0;
+        const fieldName = (field) => {
+            const rule = field.match(/^rule\w+\[(\d+)\]$/);
+            if (rule) {
+                return str('ruleno', Number(rule[1]) + 1);
+            }
+            return {elementsjson: str('elementsjson'), variables: str('variables'), xmin: str('board'),
+                numvariants: str('numvariants')}[field] || field;
+        };
+        const list = document.createElement('ul');
+        list.className = 'mb-0 ps-3';
+        this.problems.forEach((p) => {
+            const li = document.createElement('li');
+            li.textContent = `${fieldName(p.field)}: ${p.message}`;
+            list.appendChild(li);
+        });
+        region.appendChild(list);
     }
 
     /**
@@ -520,7 +819,7 @@ class Editor {
             if (locked.has(e.id)) {
                 const note = document.createElement('span');
                 note.className = 'small text-muted ms-1';
-                note.textContent = `(${str('editorusesvariables')})`;
+                note.textContent = `(${str(this.serverById[e.id] ? 'editorlocked' : 'editorusesvariables')})`;
                 li.appendChild(note);
             }
             this.list.appendChild(li);
@@ -917,12 +1216,15 @@ export const init = async() => {
     await loadStrings();
     const context = {
         tools: TOOLS.map((name) => ({name, label: str(`tool_${name}`)})),
-        modes: ['start', 'answer'].map((name) => ({name, label: str(`mode_${name}`)})),
+        modes: ['start', 'answer', 'try'].map((name) => ({name, label: str(`mode_${name}`)})),
     };
     const {html, js} = await Templates.renderForPromise('qtype_graph/editor', context);
     Templates.replaceNodeContents(mount, html, js);
     const root = mount.querySelector('[data-region="qtype_graph-editor"]');
     tuckAwayJson(form.elements.elementsjson, root);
-    const editor = new Editor(root, form);
+    const editor = new Editor(root, form, {
+        contextid: Number(mount.dataset.contextid),
+        questionid: Number(mount.dataset.questionid) || 0,
+    });
     editor.say(str('editorhelp_select'));
 };

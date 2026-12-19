@@ -207,9 +207,13 @@ export default class SvgRenderer {
         this.model.fixed.forEach((def) => {
             if (def.kind === 'function' && def.points) {
                 this.drawCurve(def.points, g);
+            } else if (def.kind === 'fixedline' && def.points) {
+                // Editor only: a line whose ends use variables, drawn but not draggable.
+                this.drawLine(def.style, def.points[0], def.points[1], g, 'qtype_graph-line qtype_graph-locked');
             } else if (def.kind === 'fixedpoint' && def.at) {
                 const [px, py] = this.toPx(def.at);
-                el('circle', {cx: px, cy: py, r: 4, 'class': 'qtype_graph-fixedpoint'}, g);
+                el('circle', {cx: px, cy: py, r: def.locked ? 6 : 4,
+                    'class': 'qtype_graph-fixedpoint' + (def.locked ? ' qtype_graph-locked' : '')}, g);
                 if (def.label) {
                     el('text', {x: px + 6, y: py - 6, 'class': 'qtype_graph-label'}, g).textContent = def.label;
                 }

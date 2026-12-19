@@ -23,10 +23,12 @@
     * tools - list of {name, label}
     * modes - list of {name, label}
 
+    The editor fills in the variant switcher, problems and Try it results.
+
     Example context (json):
     {
         "tools": [{"name": "select", "label": "Select"}, {"name": "point", "label": "Point"}],
-        "modes": [{"name": "start", "label": "Start"}, {"name": "answer", "label": "Answer"}]
+        "modes": [{"name": "start", "label": "Start"}, {"name": "answer", "label": "Answer"}, {"name": "try", "label": "Try it"}]
     }
 }}
 <div class="qtype_graph-editor" data-region="qtype_graph-editor">
@@ -36,16 +38,28 @@
             <button type="button" class="btn btn-outline-secondary btn-sm" data-tool="{{name}}" aria-pressed="false">{{label}}</button>
             {{/tools}}
         </div>
-        <div class="btn-group mb-1" role="group" aria-label="{{#str}} editormode, qtype_graph {{/str}}">
+        <div class="btn-group me-3 mb-1" role="group" aria-label="{{#str}} editormode, qtype_graph {{/str}}">
             {{#modes}}
             <button type="button" class="btn btn-outline-primary btn-sm" data-mode="{{name}}" aria-pressed="false">{{label}}</button>
             {{/modes}}
         </div>
+        <div class="btn-group mb-1 align-items-center" role="group" data-region="variants" hidden
+             aria-label="{{#str}} variants, qtype_graph {{/str}}">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-action="prevvariant"
+                    aria-label="{{#str}} previousvariant, qtype_graph {{/str}}">{{#pix}} t/left, core {{/pix}}</button>
+            <span class="btn btn-sm disabled text-body" data-region="variantlabel" aria-live="polite"></span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-action="nextvariant"
+                    aria-label="{{#str}} nextvariant, qtype_graph {{/str}}">{{#pix}} t/right, core {{/pix}}</button>
+        </div>
+        <span class="small text-muted ms-2 mb-1 align-self-center" data-region="vars"></span>
     </div>
     <p class="small text-muted mb-2" data-region="status" aria-live="polite"></p>
+    <div class="alert alert-warning small py-1 px-2 mb-2" data-region="problems" role="status" hidden></div>
     <div class="qtype_graph-editor-layout">
         <div class="qtype_graph-editor-board" data-region="board"></div>
         <div class="qtype_graph-editor-side">
+            <div class="qtype_graph-editor-results" data-region="tryresults" hidden></div>
+            <div data-region="authorside">
             <h4 class="h6">{{#str}} elements, qtype_graph {{/str}}</h4>
             <ul class="list-unstyled qtype_graph-editor-list" data-region="list"></ul>
             <div data-region="properties"></div>
@@ -53,6 +67,7 @@
                 {{#str}} suggestrules, qtype_graph {{/str}}
             </button>
             <div data-region="suggestions"></div>
+            </div>
         </div>
     </div>
 </div>

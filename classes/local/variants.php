@@ -98,19 +98,21 @@ class variants {
      * @param array $defs parsed definitions.
      * @param int $count how many variants are wanted.
      * @param string $condition expression each dataset must make non-zero, or ''.
+     * @param int|null $seed seed for repeatable datasets (previews), or null for random.
      * @return array list of name => value arrays. At least one entry, which is
      *      empty if there are no variables.
      * @throws \moodle_exception if no dataset satisfies the condition.
      */
-    public static function generate(array $defs, int $count, string $condition = ''): array {
+    public static function generate(array $defs, int $count, string $condition = '', ?int $seed = null): array {
         if (!$defs) {
             return [[]];
         }
         $count = max(1, min($count, self::MAX_VARIANTS));
+        $random = new \Random\Randomizer($seed === null ? new \Random\Engine\Secure() : new \Random\Engine\Mt19937($seed));
         $datasets = [];
         for ($try = 0; $try < $count * self::TRIES_PER_VARIANT && count($datasets) < $count; $try++) {
             try {
-                $vars = self::pick($defs);
+                $vars = self::pick($defs, $random);
                 if (trim($condition) !== '' && !(new evaluator($vars))->evaluate($condition)) {
                     continue;
                 }
@@ -129,18 +131,19 @@ class variants {
      * Pick one random value for each variable.
      *
      * @param array $defs parsed definitions.
+     * @param \Random\Randomizer $random source of random numbers.
      * @return array name => value.
      */
-    protected static function pick(array $defs): array {
+    protected static function pick(array $defs, \Random\Randomizer $random): array {
         $vars = [];
         foreach ($defs as $def) {
             switch ($def['type']) {
                 case 'set':
-                    $vars[$def['name']] = $def['values'][random_int(0, count($def['values']) - 1)];
+                    $vars[$def['name']] = $def['values'][$random->getInt(0, count($def['values']) - 1)];
                     break;
                 case 'range':
                     $steps = (int) floor(($def['max'] - $def['min']) / $def['step'] + 1e-9);
-                    $vars[$def['name']] = round($def['min'] + random_int(0, $steps) * $def['step'], 10);
+                    $vars[$def['name']] = round($def['min'] + $random->getInt(0, $steps) * $def['step'], 10);
                     break;
                 case 'expr':
                     $vars[$def['name']] = round((new evaluator($vars))->evaluate($def['expr']), 10);
