@@ -42,6 +42,7 @@ $string['editor_help'] = 'Build the question on the board.
 * Start mode sets where things are when the question starts. Answer mode sets the model answer. The other mode shows faintly.
 * Drag to move. With the keyboard: Tab to a point, arrows move it (Shift for 5 steps), Delete removes a point from a set. Enter on the board places the chosen tool at the centre.
 * Choose an element in the list to change its id, label and other settings.
+* "Suggest marking rules" works out rules from the answers you have set, for example "lies on the curve" for a point on a drawn curve. Ticked rules go into blank rule rows below, with the weights shared evenly.
 
 Everything is saved in the JSON under "Advanced: edit JSON", which you can also edit directly.';
 $string['editoradded'] = '{$a} added.';
@@ -152,6 +153,7 @@ $string['rulefraction'] = 'Weight';
 $string['ruleno'] = 'Rule {$a}';
 $string['rulepassed'] = '{$a}: met';
 $string['rules'] = 'Marking rules';
+$string['ruletotal'] = 'Total weight of rules: {$a}%';
 $string['ruletype_expression'] = 'Expression is true';
 $string['ruletype_line_matches'] = 'Line has equation';
 $string['ruletype_point_at'] = 'Point at position';
@@ -159,11 +161,26 @@ $string['ruletype_point_count'] = 'Number of points';
 $string['ruletype_point_on_function'] = 'Point on curve';
 $string['ruletype_points_all_on'] = 'All points on curve';
 $string['ruletype_points_unordered'] = 'Points match targets (any order)';
+$string['shareevenly'] = 'Share weights evenly';
 $string['snap'] = 'Snap step';
 $string['snap_help'] = 'Points snap to multiples of this value. 0 turns snapping off.';
 $string['style_line'] = 'Line';
 $string['style_ray'] = 'Ray';
 $string['style_segment'] = 'Segment';
+$string['suggest_line_matches'] = '{$a->label} has slope {$a->m} and y-intercept {$a->c}';
+$string['suggest_line_vertical'] = '{$a->label} is the vertical line x = {$a->x}';
+$string['suggest_point_at'] = '{$a->label} is at ({$a->x}, {$a->y})';
+$string['suggest_point_count'] = '{$a->label} has {$a->n} points';
+$string['suggest_point_on_function'] = '{$a->label} lies on y = {$a->expr} (any point on the curve scores)';
+$string['suggest_points_all_on'] = 'Every point of {$a->label} lies on y = {$a->expr}';
+$string['suggest_points_unordered'] = '{$a->label} has exactly the points {$a->points}, in any order';
+$string['suggestadd'] = 'Add ticked rules';
+$string['suggestadded'] = '{$a} rule(s) added under Marking rules, with the weights shared evenly.';
+$string['suggestalready'] = 'already added';
+$string['suggestmissing'] = 'No answer to work from for: {$a}. Set it in Answer mode. Answers that use variables are not used yet.';
+$string['suggestnone'] = 'No suggestions yet. Set answers in Answer mode first: suggestions are worked out from them.';
+$string['suggestnorows'] = 'Not every rule fitted. Press "Blanks for 2 more rules", then add the rest.';
+$string['suggestrules'] = 'Suggest marking rules';
 $string['tool_fixedpoint'] = 'Fixed point';
 $string['tool_line'] = 'Line';
 $string['tool_point'] = 'Point';

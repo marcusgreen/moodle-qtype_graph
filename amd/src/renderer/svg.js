@@ -240,7 +240,7 @@ export default class SvgRenderer {
             d += `${pen ? 'L' : 'M'}${px.toFixed(2)},${py.toFixed(2)} `;
             pen = true;
         });
-        el('path', {d, 'class': 'qtype_graph-curve'}, g);
+        el('path', {d, 'class': 'qtype_graph-curve', 'clip-path': `url(#${this.clipId()})`}, g);
     }
 
     /**

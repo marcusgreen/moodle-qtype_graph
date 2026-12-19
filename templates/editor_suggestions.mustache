@@ -1,0 +1,59 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template qtype_graph/editor_suggestions
+
+    Suggested marking rules worked out from the model answer.
+
+    Context variables required for this template:
+    * uid - prefix for input ids
+    * items - list of {index, text, checked, already}
+    * hasitems - whether there are any
+    * none - message when there are none
+    * missing - message naming elements without an answer, or empty
+    * addlabel, alreadylabel - strings filled in by the editor
+
+    Example context (json):
+    {
+        "uid": "qge1",
+        "items": [
+            {"index": 0, "text": "A lies on y = 2*x - 3", "checked": true, "already": false},
+            {"index": 1, "text": "A is at (2, 1)", "checked": false, "already": false}
+        ],
+        "hasitems": true, "none": "", "missing": "",
+        "addlabel": "Add ticked rules", "alreadylabel": "already added"
+    }
+}}
+<div class="qtype_graph-suggestions card card-body p-2 mt-2">
+    {{#none}}<p class="small mb-0">{{none}}</p>{{/none}}
+    {{#hasitems}}
+    <fieldset>
+        <legend class="small fw-bold mb-1">{{#str}} suggestrules, qtype_graph {{/str}}</legend>
+        {{#items}}
+        <div class="form-check small">
+            <input type="checkbox" class="form-check-input" id="{{uid}}-sugg-{{index}}" data-suggestion="{{index}}"
+                   {{#checked}}checked{{/checked}} {{#already}}disabled{{/already}}>
+            <label class="form-check-label" for="{{uid}}-sugg-{{index}}">
+                {{text}}{{#already}} <span class="text-muted">({{alreadylabel}})</span>{{/already}}
+            </label>
+        </div>
+        {{/items}}
+    </fieldset>
+    <button type="button" class="btn btn-primary btn-sm mt-2" data-action="addsuggested">{{addlabel}}</button>
+    {{/hasitems}}
+    {{#missing}}<p class="small text-muted mt-2 mb-0">{{missing}}</p>{{/missing}}
+</div>

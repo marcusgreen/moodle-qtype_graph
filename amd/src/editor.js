@@ -34,6 +34,9 @@
 
 import Model from 'qtype_graph/engine';
 import SvgRenderer from 'qtype_graph/renderer/svg';
+import {sample} from 'qtype_graph/expression';
+import {plainCurves, suggestRules} from 'qtype_graph/suggest';
+import RuleRows from 'qtype_graph/rulerows';
 import Templates from 'core/templates';
 import {getStrings} from 'core/str';
 
@@ -58,19 +61,40 @@ const loadStrings = async() => {
         'editorhelp_select', 'editorhelp_tool', 'editorlinesecond', 'editoradded', 'editordeleted',
         'editorinvalidjson', 'editorusesvariables', 'editoriderror', 'editoradvanced', 'editorboard',
         'addpoint', 'removepoint', 'draggablepoint', 'editormodeis',
+        'suggestnone', 'suggestmissing', 'suggestadd', 'suggestadded', 'suggestnorows', 'suggestalready',
+        'ruletotal', 'shareevenly',
     ];
-    const values = await getStrings(keys.map((key) => ({key, component: 'qtype_graph', param: '{a}'})));
-    strings = Object.fromEntries(keys.map((key, i) => [key, values[i]]));
+    // Strings with several values get {name} placeholders.
+    const objectkeys = [
+        'suggest_point_on_function', 'suggest_point_at', 'suggest_line_matches', 'suggest_line_vertical',
+        'suggest_points_unordered', 'suggest_point_count', 'suggest_points_all_on',
+    ];
+    const names = ['label', 'expr', 'x', 'y', 'm', 'c', 'points', 'n'];
+    const param = Object.fromEntries(names.map((n) => [n, `{${n}}`]));
+    const values = await getStrings([
+        ...keys.map((key) => ({key, component: 'qtype_graph', param: '{a}'})),
+        ...objectkeys.map((key) => ({key, component: 'qtype_graph', param})),
+    ]);
+    strings = Object.fromEntries([...keys, ...objectkeys].map((key, i) => [key, values[i]]));
 };
 
 /**
  * Fill in a loaded string.
  *
  * @param {string} key
- * @param {string} [a] value for {a}
+ * @param {string|object} [a] value for {a}, or name => value for {name}
  * @returns {string}
  */
-const str = (key, a = '') => (strings[key] || key).replace('{a}', a);
+const str = (key, a = '') => {
+    let text = strings[key] || key;
+    if (a !== null && typeof a === 'object') {
+        Object.entries(a).forEach(([name, value]) => {
+            text = text.split(`{${name}}`).join(String(value));
+        });
+        return text;
+    }
+    return text.replace('{a}', a);
+};
 
 /**
  * Is this a finite number?
@@ -172,6 +196,11 @@ class Editor {
         this.status = root.querySelector('[data-region="status"]');
         this.list = root.querySelector('[data-region="list"]');
         this.panel = root.querySelector('[data-region="properties"]');
+        this.suggestRegion = root.querySelector('[data-region="suggestions"]');
+        this.rules = new RuleRows(form, {
+            total: (percent) => str('ruletotal', percent),
+            shareevenly: str('shareevenly'),
+        });
         this.readJson();
         this.bind();
         this.renderAll();
@@ -250,6 +279,12 @@ class Editor {
             }
             if (e.target.closest('[data-action="delete"]')) {
                 this.deleteSelected();
+            }
+            if (e.target.closest('[data-action="suggest"]')) {
+                this.renderSuggestions();
+            }
+            if (e.target.closest('[data-action="addsuggested"]')) {
+                this.addSuggested();
             }
         });
         this.root.addEventListener('keydown', (e) => {
@@ -330,6 +365,7 @@ class Editor {
      * @returns {object} {elements, ghosts, locked: Set of ids not drawn}
      */
     boardDefs() {
+        const board = readBoard(this.form);
         const key = this.key;
         const other = key === 'start' ? 'answer' : 'start';
         const elements = [];
@@ -381,8 +417,17 @@ class Editor {
                         elements.push({...base, kind: 'fixedpoint', interactive: false, at: e.at});
                     }
                     return;
+                case 'function': {
+                    // Curves in x alone are drawn here; ones with variables need the server (step E3).
+                    if (!board || plainCurves([e]).length !== 1) {
+                        locked.add(e.id);
+                        return;
+                    }
+                    const domain = isPair(e.domain) ? e.domain : [board.xmin, board.xmax];
+                    elements.push({id: e.id, kind: 'function', interactive: false, points: sample(e.expr, ...domain)});
+                    return;
+                }
                 default:
-                    // Curves need the server to evaluate them (step E3).
                     locked.add(e.id);
             }
         });
@@ -472,7 +517,7 @@ class Editor {
                 b.classList.add('fw-bold');
             }
             li.appendChild(b);
-            if (locked.has(e.id) && e.kind !== 'function') {
+            if (locked.has(e.id)) {
                 const note = document.createElement('span');
                 note.className = 'small text-muted ms-1';
                 note.textContent = `(${str('editorusesvariables')})`;
@@ -645,6 +690,60 @@ class Editor {
         this.renderBoard();
         this.renderList();
         this.renderPanel();
+    }
+
+    /**
+     * Work out and show rule suggestions from the answers.
+     */
+    async renderSuggestions() {
+        const board = readBoard(this.form);
+        if (!board || !this.valid) {
+            return;
+        }
+        const {suggestions, missing} = suggestRules(this.elements, board);
+        const existing = this.rules.existingKeys();
+        this.suggestions = suggestions;
+        const label = (id) => {
+            const e = this.find(id);
+            return e ? (e.label || e.id) : id;
+        };
+        const context = {
+            uid: this.uid,
+            items: suggestions.map((s, index) => {
+                const already = existing.has(RuleRows.key(s.type, s.config));
+                return {index, text: str(s.string, s.a), checked: s.checked && !already, already};
+            }),
+            hasitems: suggestions.length > 0,
+            none: suggestions.length === 0 ? str('suggestnone') : '',
+            missing: missing.length ? str('suggestmissing', missing.map(label).join(', ')) : '',
+            addlabel: str('suggestadd'),
+            alreadylabel: str('suggestalready'),
+        };
+        const {html, js} = await Templates.renderForPromise('qtype_graph/editor_suggestions', context);
+        Templates.replaceNodeContents(this.suggestRegion, html, js);
+        const first = this.suggestRegion.querySelector('input, button');
+        if (first) {
+            first.focus();
+        }
+    }
+
+    /**
+     * Copy the ticked suggestions into blank rule rows and share the weights.
+     */
+    addSuggested() {
+        const chosen = [...this.suggestRegion.querySelectorAll('input[data-suggestion]:checked')]
+            .map((box) => this.suggestions[Number(box.dataset.suggestion)]);
+        if (!chosen.length) {
+            return;
+        }
+        const added = this.rules.add(chosen.map((s) => ({type: s.type, config: s.config})));
+        this.rules.shareEvenly();
+        if (added < chosen.length) {
+            this.say(str('suggestnorows'));
+        } else {
+            this.say(str('suggestadded', added));
+        }
+        this.renderSuggestions();
     }
 
     /**

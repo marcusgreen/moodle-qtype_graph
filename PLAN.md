@@ -240,8 +240,8 @@ Steps:
 | Step | Content |
 |------|---------|
 | **E1** | Toolbar with choose-then-click (and Enter on the focused board places at centre); drag to move; Start / Answer modes (other mode shown as ghost); properties panel (id, label, start in tray, coordinates, min/max, style); element list; rename updates rule configs; JSON kept in sync both ways. Client only, numeric values; elements using expressions are kept intact and listed but not drawn. |
-| **E2** | "Suggest rules" from the placed answer (point on a drawn curve → any point on curve or exact; line → slope/intercept; set → unordered + count); weights split evenly, sliders keep total 100%. |
-| **E3** | `qtype_graph_preview_board` web service shaped like brickbuild `get_preview` (contextid + raw form values → export_board + errors tied to element/rule); curves and variables drawn; variant switcher; "Try it" with live per-rule ✓/✗ via `check_answer` service. |
+| **E2** ✅ | "Suggest marking rules" from the answers (point on a drawn curve → any point on curve, else exact position; line → slope/intercept or x = a; set → unordered, plus count and all-on-curve as options). Rules already in the form are marked "already added". Ticked ones fill blank rule rows and weights are shared evenly. Instead of sliders: a live total under Marking rules (red unless 100%) and a "Share weights evenly" button. Uses `amd/src/expression.js`, a JS mirror of the PHP evaluator (27-case parity check), which also draws curves in x alone in the editor. |
+| **E3** | Curves and values that use variables (curves in x alone are drawn since E2): `qtype_graph_preview_board` web service shaped like brickbuild `get_preview` (contextid + raw form values → export_board + errors tied to element/rule); curves and variables drawn; variant switcher; "Try it" with live per-rule ✓/✗ via `check_answer` service. |
 | **E4** | Templates gallery (plot a line, mark roots, vertex, best fit); undo/redo; fx binding of a coordinate to a variable (lock icon on that axis). |
 | **E5** | AI draft from a description (ai_image.js pattern, validated like any save); optional background image via local_imageeditor. |
 
@@ -339,8 +339,8 @@ table fallback, SVG renderer with drag/keyboard/tray/add-remove, JSON edit form 
 validation (model answer must score 100% in every variant) and static preview,
 backup/restore, privacy, admin renderer setting, PHPUnit (67 tests), CI workflow.
 
-E1 editor built and checked in a browser with tools/e1check.js (Playwright, 18 checks, run after ./login.sh).
+E1 and E2 editor built and checked in a browser with tools/e1check.js (18 checks) and tools/e2check.js (17 checks), Playwright, run after ./login.sh.
 
-Not done: editor steps E2–E5 (see 7b); preview of curves/variables in form (needs web
+Not done: editor steps E3–E5 (see 7b); preview of curves/variables in form (needs web
 service); Moodle App board (handler shows coordinate table only; bundle step TODO);
 Behat not yet run; XML import/export (Phase 2).
