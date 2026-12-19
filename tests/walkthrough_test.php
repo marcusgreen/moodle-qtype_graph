@@ -41,9 +41,11 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->start_attempt_at_question($q, 'deferredfeedback', 2);
         $this->check_current_state(question_state::$todo);
         $this->check_current_mark(null);
-        $this->check_current_output(new \question_pattern_expectation(
-            '/name="' . preg_quote($this->quba->get_field_prefix($this->slot), '/') . 'a_x"/'
-        ));
+        $this->check_current_output(
+            new \question_pattern_expectation('/name="' . preg_quote($this->quba->get_field_prefix($this->slot), '/') . 'a_x"/'),
+            // Nothing from the template's documentation comment leaks into the page.
+            new \question_no_pattern_expectation('/>\s*[^<\s][^<]*<div class="qtext">/'),
+        );
 
         $this->process_submission(['a_x' => '1', 'a_y' => '-1', 'b_x' => '3', 'b_y' => '4']);
         $this->check_current_state(question_state::$complete);

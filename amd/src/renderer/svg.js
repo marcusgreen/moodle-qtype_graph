@@ -324,6 +324,16 @@ export default class SvgRenderer {
             if (def.kind === 'line' && item.points[0] && item.points[1]) {
                 this.drawLine(def.style, item.points[0], item.points[1], g, 'qtype_graph-line');
             }
+            if (def.lock && item.points[0]) {
+                // Guide along the axis the point can still move on.
+                const [x, y] = item.points[0];
+                const b = this.model.board;
+                if (def.lock.x !== null && def.lock.x !== undefined) {
+                    this.drawLine('segment', [x, b.ymin], [x, b.ymax], g, 'qtype_graph-axislock');
+                } else if (def.lock.y !== null && def.lock.y !== undefined) {
+                    this.drawLine('segment', [b.xmin, y], [b.xmax, y], g, 'qtype_graph-axislock');
+                }
+            }
             item.points.forEach((p, i) => {
                 let px;
                 let py;

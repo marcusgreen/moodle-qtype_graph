@@ -45,6 +45,8 @@ $string['editor_help'] = 'Build the question on the board.
 * "Suggest marking rules" works out rules from the answers you have set, for example "lies on the curve" for a point on a drawn curve. Ticked rules go into blank rule rows below, with the weights shared evenly.
 
 * Elements that use variables are drawn for the variant shown; use the arrows to step through variants.
+* Start from a template to get a working question in one step, then change it.
+* Undo and redo (Ctrl+Z, Ctrl+Y) cover the board, rules and variables.
 * Try it lets you answer as a student and shows which rules are met.
 
 Everything is saved in the JSON under "Advanced: edit JSON", which you can also edit directly.';
@@ -52,11 +54,13 @@ $string['editoradded'] = '{$a} added.';
 $string['editoradvanced'] = 'Advanced: edit JSON';
 $string['editoranswer'] = 'Answer';
 $string['editorboard'] = 'Question board. Press Enter to place the chosen tool at the centre.';
+$string['editorcoordhelp'] = 'Type a number, or a variable such as a to tie a coordinate to it: the point then moves along the other axis only.';
 $string['editorcurvelater'] = 'Curves are drawn on the student board. Drawing them here comes with the server preview.';
 $string['editordelete'] = 'Delete element';
 $string['editordeleted'] = '{$a} deleted.';
 $string['editorhelp_select'] = 'Drag points to move them. Choose a tool to add elements, or an element in the list to change it.';
 $string['editorhelp_tool'] = '{$a}: click the board to place. Press Escape to stop.';
+$string['editorhistory'] = 'Undo and redo';
 $string['editorid'] = 'Id';
 $string['editorid_help'] = 'Used in rules and expressions, for example a_x.';
 $string['editoriderror'] = 'Use a lower-case letter then up to 15 lower-case letters or digits, not used by another element.';
@@ -136,8 +140,28 @@ $string['pluginnameadding'] = 'Adding a graph question';
 $string['pluginnameediting'] = 'Editing a graph question';
 $string['pluginnamesummary'] = 'Students drag points and lines on a graph. Marked by flexible rules, with random variants.';
 $string['pointat'] = '{$a->label} at x {$a->x}, y {$a->y}';
+$string['preset_bestfit'] = 'Line of best fit';
+$string['preset_bestfit_desc'] = 'draw a line of best fit through data';
+$string['preset_drawline'] = 'Draw a line';
+$string['preset_drawline_desc'] = 'drag a line onto y = 2x + 1';
+$string['preset_plotline'] = 'Plot a line';
+$string['preset_plotline_desc'] = 'two points anywhere on y = 2x − 3';
+$string['preset_randomline'] = 'Random line';
+$string['preset_randomline_desc'] = 'plot y = mx + c, with m and c different for each student';
+$string['preset_roots'] = 'Mark the roots';
+$string['preset_roots_desc'] = 'mark where y = x² − 4 crosses the x-axis';
+$string['preset_vertex'] = 'Find the vertex';
+$string['preset_vertex_desc'] = 'mark the turning point of y = (x − 1)² + 2';
+$string['presetapplied'] = 'Template "{$a}" applied. Change it to suit your question.';
+$string['presetchoose'] = 'Choose a template…';
+$string['presetreplace'] = 'This replaces the elements, marking rules and variables with the template "{$a}". You can undo it.';
+$string['presetreplacetitle'] = 'Replace the board?';
+$string['presets'] = 'Start from a template';
+$string['presetuse'] = 'Use this template';
 $string['previousvariant'] = 'Previous variant';
 $string['privacy:metadata'] = 'The graph question type does not store any personal data.';
+$string['redo'] = 'Redo';
+$string['redone'] = 'Redone.';
 $string['removepoint'] = 'Remove point';
 $string['renderer'] = 'Renderer';
 $string['renderer_help'] = 'How the board is drawn. SVG is light, works in the Moodle App and has full keyboard support. JSXGraph (coming later) adds advanced geometry.';
@@ -202,6 +226,8 @@ $string['trynoboard'] = 'Fix the problems listed above the board to try the ques
 $string['trynotyet'] = 'Answer on the board: each rule then shows whether it is met.';
 $string['tryreset'] = 'Start again';
 $string['tryscore'] = 'Score: {$a}%';
+$string['undo'] = 'Undo';
+$string['undone'] = 'Undone.';
 $string['variables'] = 'Variables';
 $string['variables_help'] = 'One variable per line. Each attempt uses one variant (set of values).
 

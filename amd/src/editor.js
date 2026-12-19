@@ -37,6 +37,8 @@ import SvgRenderer from 'qtype_graph/renderer/svg';
 import {sample} from 'qtype_graph/expression';
 import {plainCurves, suggestRules} from 'qtype_graph/suggest';
 import RuleRows from 'qtype_graph/rulerows';
+import presets from 'qtype_graph/presets';
+import Notification from 'core/notification';
 import Templates from 'core/templates';
 import Ajax from 'core/ajax';
 import {getStrings} from 'core/str';
@@ -65,6 +67,8 @@ const loadStrings = async() => {
         'suggestnone', 'suggestmissing', 'suggestadd', 'suggestadded', 'suggestnorows', 'suggestalready',
         'ruletotal', 'shareevenly', 'mode_try', 'tryhelp', 'tryscore', 'tryreset', 'trynoboard', 'trynotyet',
         'rulemet', 'rulenotmet', 'elementsjson', 'ruleno', 'variables', 'board', 'numvariants', 'editorlocked',
+        'undo', 'redo', 'undone', 'redone', 'presetreplace', 'presetreplacetitle', 'presetapplied', 'presetuse',
+        ...presets.flatMap((p) => [`preset_${p.key}`, `preset_${p.key}_desc`]),
     ];
     // Strings with several values get {name} placeholders.
     const objectkeys = [
@@ -197,6 +201,7 @@ class Editor {
         this.tryResult = null;
         this.previewSeq = 0;
         this.previewTimer = null;
+        this.history = {undo: [], redo: []};
         this.textarea = form.elements.elementsjson;
         this.elements = [];
         this.valid = true;
@@ -222,6 +227,7 @@ class Editor {
         this.readJson();
         this.bind();
         this.renderAll();
+        this.renderHistory();
         this.preview();
     }
 
@@ -252,6 +258,8 @@ class Editor {
      */
     writeJson() {
         this.textarea.value = JSON.stringify(this.elements, null, 2);
+        // Suggestions were worked out from the old elements.
+        this.suggestRegion.replaceChildren();
         this.schedulePreview();
     }
 
@@ -321,7 +329,7 @@ class Editor {
         this.renderVariants();
         this.renderProblems();
         // Redraw only when the server's drawing is needed, so focus stays put while editing.
-        const needed = this.mode === 'try' ? !hadServer || !this.tryModel : this.boardDefs().locked.size > 0;
+        const needed = this.mode === 'try' ? !hadServer || !this.tryModel : this.boardDefs().fromServer;
         if (needed) {
             this.renderBoard();
             this.renderList();
@@ -373,6 +381,14 @@ class Editor {
                 this.preview();
                 return;
             }
+            if (e.target.closest('[data-action="undo"]')) {
+                this.travel(true);
+                return;
+            }
+            if (e.target.closest('[data-action="redo"]')) {
+                this.travel(false);
+                return;
+            }
             if (e.target.closest('[data-action="tryreset"]')) {
                 this.tryResponse = {};
                 this.tryModel = null;
@@ -396,7 +412,21 @@ class Editor {
                 this.addSuggested();
             }
         });
+        this.root.querySelector('[data-region="presets"]').addEventListener('change', (e) => {
+            const key = e.target.value;
+            e.target.value = '';
+            this.applyPreset(key);
+        });
+        // Typing in the JSON is one step for undo.
+        this.textarea.addEventListener('focus', () => this.checkpoint());
         this.root.addEventListener('keydown', (e) => {
+            // Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z, except in text boxes, which have their own undo.
+            const typing = e.target.matches('input[type="text"], input[type="number"], textarea');
+            if ((e.ctrlKey || e.metaKey) && !typing && ['z', 'y'].includes(e.key.toLowerCase())) {
+                e.preventDefault();
+                this.travel(e.key.toLowerCase() === 'z' && !e.shiftKey);
+                return;
+            }
             if (e.key === 'Escape' && (this.tool !== 'select' || this.pending)) {
                 e.preventDefault();
                 this.setTool('select');
@@ -408,6 +438,7 @@ class Editor {
             }
         });
         this.textarea.addEventListener('input', () => {
+            this.suggestRegion.replaceChildren();
             this.readJson();
             this.renderAll();
         });
@@ -507,9 +538,141 @@ class Editor {
     }
 
     /**
+     * A pair with one number and one expression can be dragged along the number's axis.
+     *
+     * @param {*} pair the stored [x, y]
+     * @param {*} value the server's value of the pair for this variant
+     * @returns {object|null} {at, lock} or null if the pair is not like that
+     */
+    axisLock(pair, value) {
+        if (!Array.isArray(pair) || pair.length !== 2 || !isPair(value)) {
+            return null;
+        }
+        const numeric = pair.map((v) => typeof v === 'number' && Number.isFinite(v));
+        if (numeric[0] === numeric[1]) {
+            return null;
+        }
+        return {at: value, lock: {x: numeric[0] ? null : value[0], y: numeric[1] ? null : value[1]}};
+    }
+
+    /**
+     * The state undo can go back to: elements, rule rows and variables.
+     *
+     * @returns {string}
+     */
+    snapshot() {
+        const f = this.form.elements;
+        return JSON.stringify({
+            elements: this.textarea.value,
+            rules: this.rules.rows().map((r) => [r.type.value, r.config.value, r.fraction.value]),
+            fields: ['variables', 'variantcondition', 'numvariants'].map((name) => (f[name] ? f[name].value : '')),
+        });
+    }
+
+    /**
+     * Remember the state before a change.
+     */
+    checkpoint() {
+        const now = this.snapshot();
+        if (this.history.undo[this.history.undo.length - 1] !== now) {
+            this.history.undo.push(now);
+            if (this.history.undo.length > 50) {
+                this.history.undo.shift();
+            }
+        }
+        this.history.redo = [];
+        this.renderHistory();
+    }
+
+    /**
+     * Undo or redo one change.
+     *
+     * @param {boolean} back true to undo, false to redo
+     */
+    travel(back) {
+        const from = back ? this.history.undo : this.history.redo;
+        const to = back ? this.history.redo : this.history.undo;
+        if (!from.length) {
+            return;
+        }
+        to.push(this.snapshot());
+        const state = JSON.parse(from.pop());
+        this.textarea.value = state.elements;
+        const rows = this.rules.rows();
+        state.rules.forEach(([type, config, fraction], i) => {
+            if (rows[i]) {
+                rows[i].type.value = type;
+                rows[i].config.value = config;
+                rows[i].fraction.value = fraction;
+            }
+        });
+        const f = this.form.elements;
+        ['variables', 'variantcondition', 'numvariants'].forEach((name, i) => {
+            if (f[name]) {
+                f[name].value = state.fields[i];
+            }
+        });
+        this.rules.updateTotal();
+        this.readJson();
+        this.tryModel = null;
+        this.say(str(back ? 'undone' : 'redone'));
+        this.renderAll();
+        this.renderHistory();
+        this.schedulePreview();
+    }
+
+    /**
+     * Enable the undo and redo buttons when there is something to do.
+     */
+    renderHistory() {
+        this.root.querySelector('[data-action="undo"]').disabled = this.history.undo.length === 0;
+        this.root.querySelector('[data-action="redo"]').disabled = this.history.redo.length === 0;
+    }
+
+    /**
+     * Replace the question's elements, rules and variables with a template.
+     *
+     * @param {string} key preset key
+     */
+    async applyPreset(key) {
+        const preset = presets.find((p) => p.key === key);
+        if (!preset) {
+            return;
+        }
+        if (this.elements.length) {
+            try {
+                await Notification.saveCancelPromise(str('presetreplacetitle'),
+                    str('presetreplace', str(`preset_${key}`)), str('presetuse'));
+            } catch (e) {
+                return;
+            }
+        }
+        this.checkpoint();
+        this.elements = JSON.parse(JSON.stringify(preset.elements));
+        this.selected = null;
+        this.variant = 1;
+        const f = this.form.elements;
+        if (f.variables) {
+            f.variables.value = preset.variables || '';
+        }
+        if (f.variantcondition) {
+            f.variantcondition.value = '';
+        }
+        if (f.numvariants) {
+            f.numvariants.value = preset.numvariants || 1;
+        }
+        this.rules.replace(preset.rules);
+        this.rules.shareEvenly();
+        this.writeJson();
+        this.valid = true;
+        this.say(str('presetapplied', str(`preset_${key}`)));
+        this.renderAll();
+    }
+
+    /**
      * Board definitions for the current mode.
      *
-     * @returns {object} {elements, ghosts, locked: Set of ids not drawn}
+     * @returns {object} {elements, ghosts, locked: Set of ids not draggable, fromServer: whether any value comes from the server}
      */
     boardDefs() {
         const board = readBoard(this.form);
@@ -522,7 +685,13 @@ class Editor {
         this.elements.forEach((e) => {
             const base = {id: e.id, label: e.label || '', interactive: true};
             switch (e.kind) {
-                case 'point':
+                case 'point': {
+                    const partial = this.axisLock(e[key], (this.serverById[e.id] || {})[this.mode === 'start' ? 'start' : 'model']);
+                    if (partial) {
+                        // One coordinate uses a variable: drag along the other axis only.
+                        elements.push({...base, kind: 'point', start: partial.at, lock: partial.lock});
+                        return;
+                    }
                     if (e[key] !== undefined && !isPair(e[key])) {
                         locked.add(e.id);
                         return;
@@ -532,6 +701,7 @@ class Editor {
                         ghosts.push({kind: 'point', model: e[other]});
                     }
                     return;
+                }
                 case 'pointset':
                     if (!pairsOk(e[key])) {
                         locked.add(e.id);
@@ -552,7 +722,12 @@ class Editor {
                         ghosts.push({kind: 'line', style: e.style || 'line', model: e[other]});
                     }
                     return;
-                case 'fixedpoint':
+                case 'fixedpoint': {
+                    const partial = this.mode === 'start' && this.axisLock(e.at, (this.serverById[e.id] || {}).at);
+                    if (partial) {
+                        elements.push({...base, kind: 'point', start: partial.at, lock: partial.lock});
+                        return;
+                    }
                     if (!isPair(e.at)) {
                         locked.add(e.id);
                         return;
@@ -564,6 +739,7 @@ class Editor {
                         elements.push({...base, kind: 'fixedpoint', interactive: false, at: e.at});
                     }
                     return;
+                }
                 case 'function': {
                     // Curves in x alone are drawn here; ones with variables need the server (step E3).
                     if (!board || plainCurves([e]).length !== 1) {
@@ -580,7 +756,8 @@ class Editor {
         });
         // Elements that use variables are drawn from the server's values for this variant.
         this.elements.filter((e) => locked.has(e.id)).forEach((e) => elements.push(...this.lockedShapes(e)));
-        return {elements, ghosts, locked};
+        const fromServer = locked.size > 0 || elements.some((d) => d.lock);
+        return {elements, ghosts, locked, fromServer};
     }
 
     /**
@@ -859,9 +1036,20 @@ class Editor {
             answercount: Array.isArray(e.answer) ? e.answer.length : 0,
             styles: STYLES.map((value) => ({value, label: str(`style_${value}`), selected: (e.style || 'line') === value})),
             expr: e.expr || '',
+            varnames: this.variableNames().map((name) => ({name})),
         };
         const {html, js} = await Templates.renderForPromise('qtype_graph/editor_properties', context);
         Templates.replaceNodeContents(this.panel, html, js);
+    }
+
+    /**
+     * Names of the question variables, for suggestions in the coordinate boxes.
+     *
+     * @returns {string[]}
+     */
+    variableNames() {
+        const text = this.form.elements.variables ? this.form.elements.variables.value : '';
+        return [...text.matchAll(/^\s*([a-z][a-z0-9]*)\s*=/gm)].map((m) => m[1]);
     }
 
     /**
@@ -900,11 +1088,14 @@ class Editor {
         if (!e || !item) {
             return;
         }
+        this.checkpoint();
         const points = item.points.map((p) => (p ? [...p] : null));
+        // Coordinates given by variables stay as typed.
+        const keep = (old, p) => (Array.isArray(old) && p ? p.map((v, i) => (typeof old[i] === 'string' ? old[i] : v)) : p);
         if (e.kind === 'fixedpoint') {
-            e.at = points[0];
+            e.at = keep(e.at, points[0]);
         } else if (e.kind === 'point') {
-            e[this.key] = points[0];
+            e[this.key] = keep(e[this.key], points[0]);
         } else if (e.kind === 'pointset') {
             e[this.key] = points.filter((p) => p);
         } else if (e.kind === 'line') {
@@ -921,6 +1112,9 @@ class Editor {
      * @param {number} y
      */
     boardClick(x, y) {
+        if (this.tool !== 'select' || this.selected) {
+            this.checkpoint();
+        }
         const p = this.model.constrain(x, y);
         const key = this.key;
         let added = null;
@@ -1030,6 +1224,7 @@ class Editor {
      * Copy the ticked suggestions into blank rule rows and share the weights.
      */
     addSuggested() {
+        this.checkpoint();
         const chosen = [...this.suggestRegion.querySelectorAll('input[data-suggestion]:checked')]
             .map((box) => this.suggestions[Number(box.dataset.suggestion)]);
         if (!chosen.length) {
@@ -1049,6 +1244,7 @@ class Editor {
      * Delete the selected element.
      */
     deleteSelected() {
+        this.checkpoint();
         const e = this.find(this.selected);
         if (!e) {
             return;
@@ -1066,6 +1262,7 @@ class Editor {
      * @param {HTMLInputElement} input
      */
     propChanged(input) {
+        this.checkpoint();
         const e = this.find(this.selected);
         if (!e) {
             return;
@@ -1215,7 +1412,9 @@ export const init = async() => {
     const form = mount.closest('form');
     await loadStrings();
     const context = {
+        uid: `qgt${Math.random().toString(36).slice(2, 8)}`,
         tools: TOOLS.map((name) => ({name, label: str(`tool_${name}`)})),
+        presets: presets.map((p) => ({key: p.key, label: str(`preset_${p.key}`), description: str(`preset_${p.key}_desc`)})),
         modes: ['start', 'answer', 'try'].map((name) => ({name, label: str(`mode_${name}`)})),
     };
     const {html, js} = await Templates.renderForPromise('qtype_graph/editor', context);

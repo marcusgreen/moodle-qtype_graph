@@ -28,6 +28,7 @@
     * min, max, startcount, answercount - point set
     * styles - list of {value, label, selected}
     * expr - function expression
+    * varnames - list of {name}: question variables, suggested in coordinate boxes
 
     Example context (json):
     {
@@ -36,6 +37,7 @@
     }
 }}
 <div class="card card-body p-2 qtype_graph-editor-props">
+    <datalist id="{{uid}}-vars">{{#varnames}}<option value="{{name}}">{{/varnames}}</datalist>
     <h4 class="h6">{{kindname}}</h4>
     <div class="mb-2">
         <label for="{{uid}}-id" class="form-label small mb-0">{{#str}} editorid, qtype_graph {{/str}}</label>
@@ -59,16 +61,17 @@
     <fieldset class="mb-2">
         <legend class="small mb-0">{{#str}} editorstart, qtype_graph {{/str}}</legend>
         <div class="d-flex gap-1">
-            <input type="text" class="form-control form-control-sm" data-prop="startx" value="{{startx}}" aria-label="{{#str}} editorstart, qtype_graph {{/str}} x">
-            <input type="text" class="form-control form-control-sm" data-prop="starty" value="{{starty}}" aria-label="{{#str}} editorstart, qtype_graph {{/str}} y">
+            <input type="text" class="form-control form-control-sm" data-prop="startx" list="{{uid}}-vars" value="{{startx}}" aria-label="{{#str}} editorstart, qtype_graph {{/str}} x">
+            <input type="text" class="form-control form-control-sm" data-prop="starty" list="{{uid}}-vars" value="{{starty}}" aria-label="{{#str}} editorstart, qtype_graph {{/str}} y">
         </div>
     </fieldset>
     {{/intray}}
+    <p class="form-text small mb-1">{{#str}} editorcoordhelp, qtype_graph {{/str}}</p>
     <fieldset class="mb-2">
         <legend class="small mb-0">{{#str}} editoranswer, qtype_graph {{/str}}</legend>
         <div class="d-flex gap-1">
-            <input type="text" class="form-control form-control-sm" data-prop="answerx" value="{{answerx}}" aria-label="{{#str}} editoranswer, qtype_graph {{/str}} x">
-            <input type="text" class="form-control form-control-sm" data-prop="answery" value="{{answery}}" aria-label="{{#str}} editoranswer, qtype_graph {{/str}} y">
+            <input type="text" class="form-control form-control-sm" data-prop="answerx" list="{{uid}}-vars" value="{{answerx}}" aria-label="{{#str}} editoranswer, qtype_graph {{/str}} x">
+            <input type="text" class="form-control form-control-sm" data-prop="answery" list="{{uid}}-vars" value="{{answery}}" aria-label="{{#str}} editoranswer, qtype_graph {{/str}} y">
         </div>
     </fieldset>
     {{/ispoint}}
@@ -97,8 +100,8 @@
     <fieldset class="mb-2">
         <legend class="small mb-0">{{#str}} editorposition, qtype_graph {{/str}}</legend>
         <div class="d-flex gap-1">
-            <input type="text" class="form-control form-control-sm" data-prop="atx" value="{{atx}}" aria-label="x">
-            <input type="text" class="form-control form-control-sm" data-prop="aty" value="{{aty}}" aria-label="y">
+            <input type="text" class="form-control form-control-sm" data-prop="atx" list="{{uid}}-vars" value="{{atx}}" aria-label="x">
+            <input type="text" class="form-control form-control-sm" data-prop="aty" list="{{uid}}-vars" value="{{aty}}" aria-label="y">
         </div>
     </fieldset>
     {{/isfixedpoint}}

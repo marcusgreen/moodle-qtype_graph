@@ -197,6 +197,13 @@
     fill: #fff;
 }
 
+.qtype_graph-editor-board .qtype_graph-axislock {
+    stroke: #6f42c1;
+    stroke-width: 1.5;
+    stroke-dasharray: 6 4;
+    opacity: .8;
+}
+
 .qtype_graph-editor-board line.qtype_graph-locked {
     fill: none;
 }

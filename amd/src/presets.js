@@ -1,0 +1,99 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Starting templates for the board editor (step E4).
+ *
+ * Each sets the elements, marking rules and, where it uses them, the
+ * variables. Names and descriptions are the strings preset_{key} and
+ * preset_{key}_desc. Every template's model answer scores 100%.
+ *
+ * @module     qtype_graph/presets
+ * @copyright  2026 Marcus Green
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+export default [
+    {
+        key: 'plotline',
+        elements: [
+            {kind: 'point', id: 'a', label: 'A', answer: [0, -3]},
+            {kind: 'point', id: 'b', label: 'B', answer: [2, 1]},
+        ],
+        rules: [
+            {type: 'point_on_function', config: {element: 'a', expr: '2*x - 3'}},
+            {type: 'point_on_function', config: {element: 'b', expr: '2*x - 3'}},
+        ],
+    },
+    {
+        key: 'drawline',
+        elements: [
+            {kind: 'line', id: 'l', label: 'L', style: 'line', start: [[-2, -2], [2, -2]], answer: [[0, 1], [1, 3]]},
+        ],
+        rules: [
+            {type: 'line_matches', config: {element: 'l', slope: 2, intercept: 1}},
+        ],
+    },
+    {
+        key: 'roots',
+        elements: [
+            {kind: 'function', id: 'f', expr: 'x^2 - 4'},
+            {kind: 'pointset', id: 's', label: 'R', min: 0, max: 4, answer: [[-2, 0], [2, 0]]},
+        ],
+        rules: [
+            {type: 'points_unordered', config: {element: 's', targets: [[-2, 0], [2, 0]]}},
+        ],
+    },
+    {
+        key: 'vertex',
+        elements: [
+            {kind: 'function', id: 'f', expr: '(x - 1)^2 + 2'},
+            {kind: 'point', id: 'v', label: 'V', answer: [1, 2]},
+        ],
+        rules: [
+            {type: 'point_at', config: {element: 'v', x: 1, y: 2}},
+        ],
+    },
+    {
+        key: 'bestfit',
+        elements: [
+            {kind: 'fixedpoint', id: 'q1', at: [-6, -4]},
+            {kind: 'fixedpoint', id: 'q2', at: [-4, -3]},
+            {kind: 'fixedpoint', id: 'q3', at: [-2, -1]},
+            {kind: 'fixedpoint', id: 'q4', at: [0, 0]},
+            {kind: 'fixedpoint', id: 'q5', at: [2, 2]},
+            {kind: 'fixedpoint', id: 'q6', at: [4, 2]},
+            {kind: 'fixedpoint', id: 'q7', at: [6, 4]},
+            {kind: 'line', id: 'l', label: 'L', style: 'line', start: [[-4, 6], [4, 6]], answer: [[0, 0], [5, 3.5]]},
+        ],
+        rules: [
+            {type: 'line_matches', config: {element: 'l', slope: 0.7, intercept: 0, tol: 0.5}},
+        ],
+    },
+    {
+        key: 'randomline',
+        variables: 'm = {-2, -1, 1, 2}\nc = [-4, 4]',
+        numvariants: 10,
+        elements: [
+            {kind: 'point', id: 'a', label: 'A', answer: [0, 'c']},
+            {kind: 'point', id: 'b', label: 'B', answer: [1, 'm + c']},
+        ],
+        rules: [
+            {type: 'point_on_function', config: {element: 'a', expr: 'm*x + c'}},
+            {type: 'point_on_function', config: {element: 'b', expr: 'm*x + c'}},
+            {type: 'expression', config: {expr: 'a_x != b_x', elements: ['a', 'b']}},
+        ],
+    },
+];

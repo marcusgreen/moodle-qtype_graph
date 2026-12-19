@@ -206,6 +206,14 @@ export default class Model {
     move(id, i, x, y) {
         const item = this.items.get(id);
         const p = this.constrain(x, y);
+        // An axis can be held at a fixed value (editor: a coordinate set by a variable).
+        const lock = item.def.lock;
+        if (lock && lock.x !== null && lock.x !== undefined) {
+            p[0] = lock.x;
+        }
+        if (lock && lock.y !== null && lock.y !== undefined) {
+            p[1] = lock.y;
+        }
         const old = item.points[i];
         if (old && old[0] === p[0] && old[1] === p[1] && item.touched) {
             return false;

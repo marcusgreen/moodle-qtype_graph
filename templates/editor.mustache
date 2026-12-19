@@ -20,19 +20,38 @@
     Visual element editor on the question form. Writes the elementsjson field.
 
     Context variables required for this template:
+    * uid - prefix for element ids
     * tools - list of {name, label}
     * modes - list of {name, label}
+    * presets - list of {key, label, description}
 
     The editor fills in the variant switcher, problems and Try it results.
 
     Example context (json):
     {
+        "uid": "qge1",
         "tools": [{"name": "select", "label": "Select"}, {"name": "point", "label": "Point"}],
+        "presets": [{"key": "plotline", "label": "Plot a line", "description": "Two points on y = 2x - 3"}],
         "modes": [{"name": "start", "label": "Start"}, {"name": "answer", "label": "Answer"}, {"name": "try", "label": "Try it"}]
     }
 }}
 <div class="qtype_graph-editor" data-region="qtype_graph-editor">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <label for="{{uid}}-presets" class="small mb-0">{{#str}} presets, qtype_graph {{/str}}</label>
+        <select class="form-select form-select-sm custom-select w-auto" id="{{uid}}-presets" data-region="presets">
+            <option value="">{{#str}} presetchoose, qtype_graph {{/str}}</option>
+            {{#presets}}
+            <option value="{{key}}" title="{{description}}">{{label}} – {{description}}</option>
+            {{/presets}}
+        </select>
+    </div>
     <div class="btn-toolbar mb-2" role="toolbar" aria-label="{{#str}} editortools, qtype_graph {{/str}}">
+        <div class="btn-group me-3 mb-1" role="group" aria-label="{{#str}} editorhistory, qtype_graph {{/str}}">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-action="undo" disabled
+                    aria-label="{{#str}} undo, qtype_graph {{/str}}" title="{{#str}} undo, qtype_graph {{/str}}">{{#pix}} e/undo, core {{/pix}}</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-action="redo" disabled
+                    aria-label="{{#str}} redo, qtype_graph {{/str}}" title="{{#str}} redo, qtype_graph {{/str}}">{{#pix}} e/redo, core {{/pix}}</button>
+        </div>
         <div class="btn-group me-3 mb-1" role="group" aria-label="{{#str}} editortools, qtype_graph {{/str}}">
             {{#tools}}
             <button type="button" class="btn btn-outline-secondary btn-sm" data-tool="{{name}}" aria-pressed="false">{{label}}</button>

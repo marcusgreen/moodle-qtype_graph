@@ -2,6 +2,7 @@
 // Needs tools/auth.json from ./login.sh in the plugin root. Usage:
 //   NODE_PATH=/var/www/mdl52/node_modules node tools/e3check.js <questionid> <cmid>
 // Use a "variant" test question (point p, answer [a, 2], a = [1, 3], 3 variants). Does not save.
+// The curve check uses a fully locked element: a curve that uses a variable.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const SITE = process.env.DEMO_SITE || process.env.MOODLE_SCRATCH_URL;
@@ -36,14 +37,15 @@ const check = (name, ok, detail = '') => {
   const v1 = await vars();
   check('variables shown', typeof v1.a === 'number', JSON.stringify(v1));
 
-  // Answer mode: p's answer is [a, 2], drawn as a locked marker from the server.
+  // Answer mode: p's answer is [a, 2]: x follows the variable, so p is drawn at x = a
+  // for this variant and can only be dragged up and down (step E4).
   await p.click('[data-mode="answer"]');
   await settle();
-  const markerX = async () => p.$eval('[data-region="board"] circle.qtype_graph-locked', (n) => Number(n.getAttribute('cx')))
-    .catch(() => null);
+  const markerX = async () => p.$eval('[data-region="board"] [data-key="p:0"]',
+    (n) => Number(n.getAttribute('transform').match(/translate\(([-\d.]+)/)[1])).catch(() => null);
   const cx = await markerX();
-  check('locked answer drawn for variant', cx !== null && Math.abs(cx - (30 + (v1.a + 10) * 25)) < 0.5, `cx ${cx}, a ${v1.a}`);
-  check('list says drawn for this variant', (await p.textContent('[data-region="list"]')).includes('drawn for this variant'));
+  check('answer drawn for variant', cx !== null && Math.abs(cx - (30 + (v1.a + 10) * 25)) < 0.5, `cx ${cx}, a ${v1.a}`);
+  check('axis guide for variable x', await p.locator('[data-region="board"] .qtype_graph-axislock').count() === 1);
 
   await p.click('[data-action="nextvariant"]');
   await settle();

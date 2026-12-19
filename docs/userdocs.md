@@ -21,6 +21,7 @@ so each student can get different numbers.
   - [Variables and variants](#variables-and-variants)
   - [Feedback and multiple tries](#feedback-and-multiple-tries)
 - [Worked examples](#worked-examples)
+- [Sample questions](#sample-questions)
 - [Reference](#reference)
   - [Elements](#elements)
   - [Rules](#rules)
@@ -31,6 +32,8 @@ so each student can get different numbers.
 - [Troubleshooting](#troubleshooting)
 
 ## What students see
+
+![A graph question as students first see it](images/student-start.png)
 
 - **A board** with axes and an optional grid, any curves or points you drew,
   and the things they must move.
@@ -56,7 +59,11 @@ Every question works with the keyboard and with screen readers:
 Each move is read out, for example "A at x 2, y 1".
 
 Under the board, **"Enter coordinates as numbers"** opens a table of x and y
-boxes. These boxes are the real answer: typing in them moves the points, and
+boxes.
+
+![The same question answered, with the coordinate table open](images/student-answer.png)
+
+The table's boxes are the real answer: typing in them moves the points, and
 dragging fills them in. So students can always answer by typing, and the
 question still works without JavaScript and in the Moodle App (where only the
 table is shown for now).
@@ -90,6 +97,35 @@ sections.
 The **Board editor** lets you build the question by doing on the board what
 students will do.
 
+![The board editor in Answer mode](images/editor-overview.png)
+
+#### Start from a template
+
+The quickest way to start is **Start from a template**. Each template sets up
+the elements, marking rules and (where used) variables for a common task.
+You then change it to suit your question:
+
+| Template | Students… |
+|----------|-----------|
+| Plot a line | place two points anywhere on y = 2x − 3 |
+| Draw a line | drag a line onto y = 2x + 1 |
+| Mark the roots | mark where y = x² − 4 crosses the x-axis |
+| Find the vertex | mark the turning point of y = (x − 1)² + 2 |
+| Line of best fit | draw a line of best fit through a scatter of points |
+| Random line | plot y = mx + c, with m and c different for each student |
+
+If the board already has something on it, you are asked before it is
+replaced. You can undo a template.
+
+![Confirming a template](images/editor-template-confirm.png)
+
+#### Undo and redo
+
+The undo and redo buttons at the left of the toolbar (or **Ctrl+Z**, and
+**Ctrl+Y** or **Ctrl+Shift+Z**) step back and forward through changes to the
+board, the marking rules and the variables, up to 50 steps. Inside a text box,
+Ctrl+Z undoes typing in that box as usual.
+
 #### Tools
 
 Choose a tool, then **click the board** to place it. The tool stays chosen so
@@ -112,10 +148,12 @@ tool at the centre, then use the arrow keys.
 |------|--------------------|
 | **Start** | Where things are when the question starts. A point with no start position starts in the tray. |
 | **Answer** | The **model answer**: a correct answer, shown to students in review and used to suggest rules. |
-| **Try it** | Nothing is changed: you answer as a student would, and each rule shows ✓ or ✗ with the score. |
+| **Try it** | Nothing is changed: you answer as a student would, and each rule shows ✓ or ✗ with the score. Press **Start again** to clear your answer. |
 
 The other mode's positions show as faint dashed circles, so you can see start
 and answer together.
+
+![Try it: both roots marked, the rule is met](images/editor-tryit.png)
 
 #### Element list and properties
 
@@ -126,7 +164,8 @@ edit its:
   expressions. If you rename an element, rules that refer to it are updated.
 - **Label**: what students see.
 - Points: **Starts in the tray**, and **Start** and **Answer** coordinates.
-  You can type numbers or expressions such as `a` or `2*b`.
+  You can type numbers or expressions such as `a` or `2*b`; the boxes
+  suggest the question's variable names as you type.
 - Point sets: **Fewest points** and **Most points**. If they differ, students
   can add and remove points.
 - Lines: **Style**: line, segment or ray.
@@ -142,16 +181,27 @@ They appear on the board straight away.
 
 #### Variables in the editor
 
-Positions and curves that use variables are worked out for the variant shown
-and drawn with a dashed purple outline. They can't be dragged; change them in
-the properties panel. Use the **◀ Variant 1 of 10 ▶** arrows to step through
-variants. The values of the variables are shown next to them.
+Positions and curves that use variables are worked out for the variant shown.
+Use the **← Variant 1 of 10 →** arrows to step through variants; the values of
+the variables are shown next to them.
+
+- If **one** coordinate of a point uses a variable, e.g. answer `[0, c]`, the
+  point is drawn for the variant and can still be dragged along the other
+  axis. A dashed purple guide shows the line it moves on, and the variable is
+  kept as typed.
+- If **both** coordinates use variables, or a line or point set does, it is
+  drawn with a dashed purple outline and can't be dragged; change it in the
+  properties panel.
+
+![The Random line template: A's y and B's y follow c and m + c](images/editor-variants.png)
 
 #### Problems
 
 If something is wrong (a rule refers to a missing element, weights don't add
 up to 100%, the model answer doesn't score full marks…), it is listed in a
 yellow box above the board as you work, using the same checks as saving.
+
+![A problem found while editing](images/editor-problems.png)
 
 #### Advanced: edit JSON
 
@@ -182,6 +232,8 @@ The editor works out rules from the answer:
 | A line | "has slope m and y-intercept c", or "is the vertical line x = a" |
 | A point set | "has exactly these points, in any order", ticked; "has N points" and "every point lies on y = …" offered |
 
+![Suggestions for a point set on the roots of a curve](images/editor-suggestions.png)
+
 Rules you already have are shown as "already added". Tick the ones you want
 and press **Add ticked rules**: they fill blank rule rows and the weights are
 shared evenly. If there are not enough blank rows, press
@@ -196,6 +248,8 @@ are skipped for now: write those rules yourself, using the variables (see
 At the top of **Marking rules** a line shows the total weight. It is green at
 100% and red otherwise. **Share weights evenly** gives every rule in use the
 same weight.
+
+![The total weight and a rule row](images/editor-rules.png)
 
 ### Variables and variants
 
@@ -242,11 +296,15 @@ must score 100% in every variant.
 - **Review**: the student's answer is shown with the model answer as green
   dashed outlines, and "A correct answer is: …".
 
+![Review of a wrong answer: rule feedback, general feedback and the model answer](images/student-review.png)
+
 ## Worked examples
 
 ### Example 1: plot a straight line through two points
 
 Question text: *Plot two points on the line y = 2x − 3.*
+
+Shortcut: choose the **Plot a line** template, which sets all of this up.
 
 1. Choose **Point** and click twice to add points A and B.
 2. Leave them in the tray: tick **Starts in the tray** for each.
@@ -269,6 +327,8 @@ Question text: *Plot two points on the line y = 2x − 3.*
 
 Question text: *Mark every point where the curve crosses the x-axis.*
 
+Shortcut: the **Mark the roots** template.
+
 1. Add the curve in the JSON: `{"kind": "function", "id": "f", "expr": "x^2 - 4"}`.
 2. Choose **Point set** and click (−2, 0) and (2, 0) in **Answer** mode.
 3. Select the set and set **Fewest points** 0, **Most points** 4, so students
@@ -286,9 +346,29 @@ Question text: *Plot the point ({a}, 2).*
 
 1. Variables: `a = [1, 5]`. Number of variants: 5.
 2. Add a **Point** P, starting in the tray.
-3. Select P and type `a` as the Answer x and `2` as the Answer y.
+3. Select P and type `a` as the Answer x and `2` as the Answer y. In Answer
+   mode P is drawn at x = a for the variant shown, on a dashed vertical guide.
 4. Add the rule **Point at position** with `{"element": "p", "x": "a", "y": 2}`.
 5. Step through variants with the arrows to check, and use **Try it**.
+
+## Sample questions
+
+Five sample questions show the range of the question type. They run as an
+interactive quiz (multiple tries, with hints that clear wrong parts):
+
+| Question | Shows |
+|----------|-------|
+| Plot a straight line | Two points anywhere on y = 2x − 3, plus an expression rule that they differ. Partial credit per point. |
+| Roots of a quadratic | A point set where students decide how many points to add (0 to 4) on y = x² − x − 6. |
+| Draw a line from its equation | Dragging a line to y = −½x + 2, with separate credit for the intercept and the gradient (expression rules using `l_c` and `l_m`). |
+| Find the vertex (random) | Variables h and k: each student gets a different y = (x − h)² + k, with `{h}` and `{k}` in the text. |
+| Line of best fit | Fixed data points and a line marked within a tolerance on gradient and intercept. |
+
+Site administrators can create them, and a quiz using them, on a test site
+with `php question/type/graph/tools/samples.php <courseid> <qbankid>`, giving
+the course and the id of a question bank in it.
+
+![Find the vertex, one variant](images/sample-vertex.png)
 
 ## Reference
 
@@ -400,6 +480,7 @@ Backup and restore copy everything, including the stored variants.
 - In the Moodle App students answer with the coordinate table only; the
   drawn board is not shown there yet.
 - Rule suggestions use plain-number answers only.
+- Undo does not cover the rule feedback editors or the board settings.
 - The JSXGraph renderer is not available yet.
 
 ## Troubleshooting

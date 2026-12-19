@@ -112,6 +112,31 @@ export default class RuleRows {
     }
 
     /**
+     * Clear every rule row, including its feedback, then fill rows with these rules.
+     *
+     * @param {Array} rules {type, config}
+     * @returns {number} how many fitted
+     */
+    replace(rules) {
+        this.rows().forEach((r) => {
+            r.type.value = '';
+            r.config.value = '';
+            r.fraction.value = r.fraction.options[0].value;
+            const feedback = this.form.elements[`rulefeedback[${r.index}][text]`];
+            if (feedback) {
+                const editor = window.tinymce && window.tinymce.get(feedback.id);
+                if (editor) {
+                    editor.setContent('');
+                }
+                feedback.value = '';
+            }
+        });
+        const added = this.add(rules);
+        this.updateTotal();
+        return added;
+    }
+
+    /**
      * Give every rule in use the same weight, adding up to 100%.
      */
     shareEvenly() {
