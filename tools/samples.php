@@ -15,12 +15,14 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Creates five sample graph questions in a course question bank, and a quiz using them.
+ * Creates sample graph questions in a course question bank, and a quiz using them.
  *
  * Development tool for demo sites, not part of the plugin. Usage:
- *   php question/type/graph/tools/samples.php <courseid> <qbankid> [examples|easy]
- * "examples" (the default) shows the range of the question type; "easy" is five
- * very simple questions for beginners.
+ *   php question/type/graph/tools/samples.php <courseid> <qbankid> [examples|easy] [quizcmid]
+ * "examples" (the default) shows the range of the question type; "easy" is
+ * very simple questions for beginners. With a quiz cmid, the questions that
+ * quiz does not have yet (by name) are added to it instead of making a new quiz;
+ * a quiz that has attempts is left alone.
  *
  * @package   qtype_graph
  * @copyright 2026 Marcus Green
@@ -40,9 +42,9 @@ $PAGE->set_context(context_system::instance());
 $PAGE->set_url('/');
 $PAGE->get_renderer('core');
 
-[, $courseid, $qbankid, $set] = $argv + [null, 0, 0, 'examples'];
+[, $courseid, $qbankid, $set, $quizcmid] = $argv + [null, 0, 0, 'examples', 0];
 if (!$courseid || !$qbankid || !in_array($set, ['examples', 'easy'])) {
-    cli_error('Usage: php question/type/graph/tools/samples.php <courseid> <qbankid> [examples|easy]');
+    cli_error('Usage: php question/type/graph/tools/samples.php <courseid> <qbankid> [examples|easy] [quizcmid]');
 }
 $qbankcm = get_coursemodule_from_instance('qbank', $qbankid, $courseid, false, MUST_EXIST);
 $category = question_get_default_category(context_module::instance($qbankcm->id)->id, true);
@@ -139,6 +141,50 @@ $questions = [
                 'Your line is too high or too low: it should cross the y-axis near (0, 1).'],
         ],
     ],
+    [
+        'name' => 'Graph 6: Draw a bar chart',
+        'text' => '<p>A class voted for their favourite fruit.</p>'
+            . '<table class="table table-sm w-auto"><tr><th>Fruit</th><td>Apple</td><td>Banana</td><td>Orange</td>'
+            . '<td>Pear</td></tr><tr><th>Votes</th><td>7</td><td>4</td><td>9</td><td>2</td></tr></table>'
+            . '<p>Drag the top of each bar to the right height.</p>',
+        'general' => '<p>Each bar goes up to the number of votes: Apple 7, Banana 4, Orange 9, Pear 2.</p>',
+        'board' => ['type' => 'bar', 'ymin' => 0, 'ymax' => 10, 'ystep' => 1, 'snap' => 1,
+            'xlabel' => 'Fruit', 'ylabel' => 'Votes', 'grid' => 1],
+        'elements' => [
+            ['kind' => 'bars', 'id' => 'b', 'label' => '', 'categories' => ['Apple', 'Banana', 'Orange', 'Pear'],
+                'start' => [0, 0, 0, 0], 'answer' => [7, 4, 9, 2]],
+        ],
+        'rules' => [
+            ['bar_heights', ['element' => 'b', 'heights' => [7, null, null, null]], 0.25, 'Check the Apple bar: 7 votes.'],
+            ['bar_heights', ['element' => 'b', 'heights' => [null, 4, null, null]], 0.25, 'Check the Banana bar: 4 votes.'],
+            ['bar_heights', ['element' => 'b', 'heights' => [null, null, 9, null]], 0.25, 'Check the Orange bar: 9 votes.'],
+            ['bar_heights', ['element' => 'b', 'heights' => [null, null, null, 2]], 0.25, 'Check the Pear bar: 2 votes.'],
+        ],
+    ],
+    [
+        'name' => 'Graph 7: Complete the frequency chart',
+        'text' => '<p>30 pupils said how long they spent on homework last night. The first two groups are drawn.</p>'
+            . '<table class="table table-sm w-auto"><tr><th>Minutes</th><td>0–9</td><td>10–19</td><td>20–29</td>'
+            . '<td>30–39</td><td>40–49</td></tr><tr><th>Pupils</th><td>3</td><td>8</td><td>12</td><td>6</td><td>?</td>'
+            . '</tr></table>'
+            . '<p>Draw the bars for 20–29 and 30–39. Then work out how many pupils took 40–49 minutes, and draw that bar.</p>',
+        'general' => '<p>3 + 8 + 12 + 6 = 29, and there are 30 pupils, so 1 pupil took 40–49 minutes.</p>',
+        'board' => ['type' => 'bar', 'ymin' => 0, 'ymax' => 14, 'ystep' => 2, 'snap' => 1,
+            'xlabel' => 'Minutes', 'ylabel' => 'Pupils', 'grid' => 1],
+        'elements' => [
+            ['kind' => 'bars', 'id' => 'h', 'label' => '', 'categories' => ['0–9', '10–19', '20–29', '30–39', '40–49'],
+                'start' => [3, 8, 0, 0, 0], 'fixed' => [0, 1], 'touching' => true, 'colour' => 'blue',
+                'answer' => [3, 8, 12, 6, 1]],
+        ],
+        'rules' => [
+            ['bar_heights', ['element' => 'h', 'heights' => [null, null, 12, null, null]], 0.25,
+                'Check the 20–29 bar against the table.'],
+            ['bar_heights', ['element' => 'h', 'heights' => [null, null, null, 6, null]], 0.25,
+                'Check the 30–39 bar against the table.'],
+            ['bar_heights', ['element' => 'h', 'heights' => [null, null, null, null, 1]], 0.5,
+                'All the bars together must make 30 pupils. Add up the others and take that away from 30.'],
+        ],
+    ],
 ];
 
 // Very easy questions: one action each, a small board with positive numbers, plain words.
@@ -219,18 +265,37 @@ $easy = [
                 'Make both ends 3 up, so the line is flat at 3.'],
         ],
     ],
+    [
+        'name' => 'Easy 6: Make the bars',
+        'text' => '<p>Children chose their favourite colour.</p>'
+            . '<p><strong>Red 2, Blue 5, Green 3, Yellow 1.</strong></p>'
+            . '<p>Drag the top of each bar up to the right number.</p>',
+        'general' => '<p>Each bar goes up to its number: Red 2, Blue 5, Green 3, Yellow 1.</p>',
+        'board' => ['type' => 'bar', 'ymin' => 0, 'ymax' => 6, 'ystep' => 1, 'snap' => 1,
+            'xlabel' => 'colour', 'ylabel' => 'children', 'grid' => 1],
+        'elements' => [
+            ['kind' => 'bars', 'id' => 'b', 'label' => '', 'categories' => ['Red', 'Blue', 'Green', 'Yellow'],
+                'start' => [0, 0, 0, 0], 'answer' => [2, 5, 3, 1], 'colour' => 'green'],
+        ],
+        'rules' => [
+            ['bar_heights', ['element' => 'b', 'heights' => [2, null, null, null]], 0.25, 'The Red bar should go up to 2.'],
+            ['bar_heights', ['element' => 'b', 'heights' => [null, 5, null, null]], 0.25, 'The Blue bar should go up to 5.'],
+            ['bar_heights', ['element' => 'b', 'heights' => [null, null, 3, null]], 0.25, 'The Green bar should go up to 3.'],
+            ['bar_heights', ['element' => 'b', 'heights' => [null, null, null, 1]], 0.25, 'The Yellow bar should go up to 1.'],
+        ],
+    ],
 ];
 $sets = [
     'examples' => [
         'name' => 'Graph question examples',
-        'intro' => '<p>Five examples of the graph question type: plotting points, marking roots, '
-            . 'drawing a line, a question with random variants, and a line of best fit.</p>',
+        'intro' => '<p>Examples of the graph question type: plotting points, marking roots, '
+            . 'drawing a line, a question with random variants, a line of best fit, and two bar charts.</p>',
         'questions' => $questions,
         'hints' => $hints,
     ],
     'easy' => [
         'name' => 'Graph questions: easy start',
-        'intro' => '<p>Five easy questions to get used to graphs. Drag the dots and lines with the mouse, '
+        'intro' => '<p>Easy questions to get used to graphs. Drag the dots, lines and bars with the mouse, '
             . 'or type the numbers under each graph.</p>',
         'questions' => $easy,
         'hints' => [
@@ -241,6 +306,29 @@ $sets = [
 ];
 $questions = $sets[$set]['questions'];
 $hints = $sets[$set]['hints'];
+
+// Adding to an existing quiz: only the questions it does not have yet, and never once students have started.
+$quiz = null;
+if ($quizcmid) {
+    $quizcm = get_coursemodule_from_id('quiz', $quizcmid, $courseid, false, MUST_EXIST);
+    $quiz = $DB->get_record('quiz', ['id' => $quizcm->instance], '*', MUST_EXIST);
+    $quiz->cmid = $quizcm->id;
+    if (quiz_has_attempts($quiz->id)) {
+        cli_error("Quiz {$quiz->id} has attempts; not changing it.");
+    }
+    $have = $DB->get_fieldset_sql("SELECT q.name
+                                     FROM {quiz_slots} s
+                                     JOIN {question_references} r ON r.itemid = s.id
+                                          AND r.component = 'mod_quiz' AND r.questionarea = 'slot'
+                                     JOIN {question_versions} v ON v.questionbankentryid = r.questionbankentryid
+                                     JOIN {question} q ON q.id = v.questionid
+                                    WHERE s.quizid = ?", [$quiz->id]);
+    $questions = array_values(array_filter($questions, fn($q) => !in_array($q['name'], $have)));
+    if (!$questions) {
+        echo "quiz {$quiz->id} already has all the {$set} questions\n";
+        exit(0);
+    }
+}
 
 $qgen = (new testing_data_generator())->get_plugin_generator('core_question');
 $created = [];
@@ -258,6 +346,11 @@ foreach ($questions as $q) {
         'hint' => $hints, 'hintshownumcorrect' => [1, 1], 'hintclearwrong' => [1, 1],
         'penalty' => 0.3333333,
     ] + ($q['board'] ?? []);
+    if (isset($q['board']['type'])) {
+        // The form has the board type as its own field.
+        $overrides['boardtype'] = $q['board']['type'];
+        unset($overrides['type']);
+    }
     $rules = [];
     foreach ($q['rules'] as $i => [$type, $config, $fraction, $feedback]) {
         $overrides['ruletype'][$i] = $type;
@@ -291,6 +384,19 @@ foreach ($questions as $q) {
     $saved = $qgen->create_question('graph', 'twopoints', $overrides);
     $created[] = $saved->id;
     echo "question {$saved->id}: {$q['name']}\n";
+}
+
+if ($quiz) {
+    // One question per page, after the last one.
+    $page = (int) $DB->get_field_sql('SELECT MAX(page) FROM {quiz_slots} WHERE quizid = ?', [$quiz->id]);
+    foreach ($created as $i => $questionid) {
+        quiz_add_quiz_question($questionid, $quiz, $page + $i + 1);
+    }
+    $DB->set_field('quiz', 'intro', $sets[$set]['intro'], ['id' => $quiz->id]);
+    \mod_quiz\quiz_settings::create($quiz->id)->get_grade_calculator()->recompute_quiz_sumgrades();
+    rebuild_course_cache($courseid, true);
+    echo "added to quiz {$quiz->id} cmid {$quiz->cmid}\n";
+    exit(0);
 }
 
 $gen = new testing_data_generator();

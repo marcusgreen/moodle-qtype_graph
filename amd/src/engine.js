@@ -68,6 +68,10 @@ class Item {
             this.points = [def.start ? [...def.start] : null];
         } else if (def.kind === 'line') {
             this.points = def.start ? def.start.map((p) => [...p]) : [null, null];
+        } else if (def.kind === 'bars') {
+            // Bar i stands at x = i + 1; only its height moves. Fixed bars do not move at all.
+            this.points = (def.start || def.categories.map(() => 0)).map((h, i) => [i + 1, h]);
+            this.fixed = new Set(def.fixed || []);
         } else if (def.kind === 'interval') {
             // Ends are [x, type]; type is closed, open or inf. Positions are [x, 0].
             this.points = def.start ? def.start.map(([x]) => [x, 0]) : [null, null];
@@ -96,6 +100,16 @@ class Item {
      * @param {object} fields field => value
      */
     load(fields) {
+        if (this.def.kind === 'bars') {
+            this.points.forEach((p, i) => {
+                const h = this.fixed.has(i) ? null : num(fields[`${this.def.id}_y${i}`]);
+                if (h !== null) {
+                    this.points[i] = [i + 1, h];
+                    this.touched = true;
+                }
+            });
+            return;
+        }
         if (this.def.kind === 'interval') {
             const ends = [0, 1].map((i) => fields[`${this.def.id}_e${i}`]);
             const xs = [0, 1].map((i) => num(fields[`${this.def.id}_x${i}`]));
@@ -142,6 +156,14 @@ class Item {
      */
     toFields() {
         const fields = {};
+        if (this.def.kind === 'bars') {
+            this.points.forEach((p, i) => {
+                if (!this.fixed.has(i)) {
+                    fields[`${this.def.id}_y${i}`] = this.touched ? String(p[1]) : '';
+                }
+            });
+            return fields;
+        }
         if (this.def.kind === 'interval') {
             this.points.forEach((p, i) => {
                 fields[`${this.def.id}_x${i}`] = this.touched && p ? String(p[0]) : '';
@@ -178,6 +200,13 @@ export default class Model {
     constructor(config) {
         this.board = config.board;
         this.oned = (config.board.type || config.type) === 'numberline';
+        this.bar = (config.board.type || config.type) === 'bar';
+        if (this.bar) {
+            // One unit of x per category, from the bars (as board::normalise() leaves x unused).
+            const bars = config.elements.find((e) => e.kind === 'bars');
+            const n = bars ? bars.categories.length : 1;
+            this.board = {...config.board, xmin: 0.5, xmax: n + 0.5, xstep: 1};
+        }
         this.fixed = config.elements.filter((e) => !e.interactive);
         this.items = new Map();
         config.elements.filter((e) => e.interactive).forEach((e) => this.items.set(e.id, new Item(e)));
@@ -228,7 +257,13 @@ export default class Model {
      */
     move(id, i, x, y) {
         const item = this.items.get(id);
+        if (item.fixed && item.fixed.has(i)) {
+            return false;
+        }
         const p = this.constrain(x, y);
+        if (item.def.kind === 'bars') {
+            p[0] = i + 1;
+        }
         // An axis can be held at a fixed value (editor: a coordinate set by a variable).
         const lock = item.def.lock;
         if (lock && lock.x !== null && lock.x !== undefined) {

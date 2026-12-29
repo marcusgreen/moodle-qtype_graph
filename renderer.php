@@ -92,6 +92,22 @@ class qtype_graph_renderer extends qtype_with_combined_feedback_renderer {
         $context = ['id' => $element->id, 'kind' => $element->kind(), 'label' => $label, 'rows' => [],
             'oned' => $oned, 'hasends' => $element->kind() === 'interval'];
         switch ($element->kind()) {
+            case 'bars':
+                // One height per category. Fixed bars show their height as text.
+                $context['oned'] = true;
+                $context['label'] = $label === $element->id ? get_string('kind_bars', 'qtype_graph') : $label;
+                $start = $element->export_for_js($qa->get_question()->evaluator(), $qa->get_question()->board)['start'];
+                $movable = $element->movable();
+                foreach ($element->categories() as $i => $name) {
+                    $row = ['label' => $name];
+                    if (in_array($i, $movable, true)) {
+                        $row['value'] = $field($element->id . '_y' . $i);
+                    } else {
+                        $row['fixedvalue'] = format_float($start[$i], -1);
+                    }
+                    $context['rows'][] = $row;
+                }
+                break;
             case 'point':
                 $context['rows'][] = ['label' => $label, 'x' => $field($element->id . '_x')] + $y($element->id . '_y');
                 break;

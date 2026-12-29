@@ -138,7 +138,27 @@ export const suggestRules = (elements, board) => {
             a: {label: element.label || element.id, ...a}, checked});
 
     elements.forEach((e) => {
-        if (e.kind === 'point' && oned) {
+        if (e.kind === 'bars') {
+            const n = Array.isArray(e.categories) ? e.categories.length : 0;
+            const ok = n && Array.isArray(e.answer) && e.answer.length === n
+                && e.answer.every((h) => typeof h === 'number' && Number.isFinite(h));
+            if (!ok) {
+                missing.push(e.id);
+                return;
+            }
+            // Fixed bars are given, so only the movable ones are marked.
+            const movable = e.categories.map((_, i) => i).filter((i) => !(e.fixed || []).includes(i));
+            const label = e.label || '';
+            // Recommended: credit bar by bar. Alternative: one rule for all of them.
+            movable.forEach((i) => {
+                const heights = e.categories.map((_, j) => (j === i ? tidy(e.answer[i]) : null));
+                add(e, 'bar_heights', {heights}, 'suggest_bar_height',
+                    {label, category: e.categories[i], h: tidy(e.answer[i])}, true);
+            });
+            const all = e.categories.map((_, j) => (movable.includes(j) ? tidy(e.answer[j]) : null));
+            add(e, 'bar_heights', {heights: all}, 'suggest_bar_heights',
+                {label, points: movable.map((i) => `${e.categories[i]} ${tidy(e.answer[i])}`).join(', ')}, false);
+        } else if (e.kind === 'point' && oned) {
             if (!isPair(e.answer)) {
                 missing.push(e.id);
                 return;

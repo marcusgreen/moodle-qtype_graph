@@ -241,7 +241,7 @@ class drafter {
     public static function prompt(string $description): string {
         return <<<PROMPT
 You write the settings for a Moodle "graph" question, where students answer by
-dragging points and lines on a cartesian graph. Reply with one JSON object and
+dragging points and lines on a cartesian graph, a number line or a bar chart. Reply with one JSON object and
 nothing else.
 
 The teacher's description of the question:
@@ -280,6 +280,14 @@ xstep, snap and xlabel matter). Then points are [x, 0], lines and functions cann
 - values_unordered: {"element": "s", "values": [-2, 3]}  a point set has exactly these values.
 - interval_matches: {"element": "i", "from": -2, "from_closed": false, "to": 3, "to_closed": true}
   use null for an end that goes on forever, e.g. x > 1 is {"from": 1, "from_closed": false, "to": null}.
+
+Bar charts: for frequencies and other counts by category use "type": "bar" (ymin, ymax, ystep, snap,
+xlabel and ylabel matter; x settings do not). The elements are exactly one:
+- {"kind": "bars", "id": "b", "label": "", "categories": ["Cats", "Dogs", "Fish"], "answer": [4, 7, 2]}
+  One bar per category; students drag the bar tops. Optional "start" heights (default 0), "fixed": [0]
+  for bars given to students (counting from 0, shown at their start height), "touching": true for a histogram.
+- bar_heights: {"element": "b", "heights": [4, 7, 2]}  the bars have these heights. null skips a bar,
+  so one rule per bar, e.g. {"heights": [4, null, null]}, gives credit bar by bar.
 
 Rules. "config" names the element it checks with "element", except expression rules.
 - point_at: {"element": "a", "x": 2, "y": 1}  the point is at this position.

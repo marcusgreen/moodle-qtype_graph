@@ -40,7 +40,7 @@ require_once($CFG->dirroot . '/question/type/graph/question.php');
 class qtype_graph_test_helper extends question_test_helper {
     #[\Override]
     public function get_test_questions() {
-        return ['twopoints', 'variant', 'roots', 'inequality'];
+        return ['twopoints', 'variant', 'roots', 'inequality', 'bars'];
     }
 
     /**
@@ -95,6 +95,23 @@ class qtype_graph_test_helper extends question_test_helper {
                     '',
                     1,
                     ['type' => 'numberline', 'xmin' => -5, 'xmax' => 5],
+                ];
+            case 'bars':
+                // Monday is given; students set the other three days, marked bar by bar.
+                return [
+                    [['kind' => 'bars', 'id' => 'b', 'label' => 'Visits', 'categories' => ['Mon', 'Tue', 'Wed', 'Thu'],
+                        'start' => [5, 0, 0, 0], 'fixed' => [0], 'answer' => [5, 3, 7, 2]]],
+                    [
+                        ['type' => 'bar_heights', 'config' => ['element' => 'b', 'heights' => [null, 3, null, null]],
+                            'fraction' => 0.5, 'feedback' => 'Check Tuesday.'],
+                        ['type' => 'bar_heights', 'config' => ['element' => 'b', 'heights' => [null, null, 7, null]],
+                            'fraction' => 0.25, 'feedback' => 'Check Wednesday.'],
+                        ['type' => 'bar_heights', 'config' => ['element' => 'b', 'heights' => [null, null, null, 2]],
+                            'fraction' => 0.25, 'feedback' => 'Check Thursday.'],
+                    ],
+                    '',
+                    1,
+                    ['type' => 'bar', 'ymin' => 0, 'ymax' => 10],
                 ];
         }
         throw new coding_exception('Unknown test question ' . $which);
@@ -255,5 +272,23 @@ class qtype_graph_test_helper extends question_test_helper {
      */
     public function get_graph_question_form_data_inequality(): stdClass {
         return self::form_data('inequality');
+    }
+
+    /**
+     * Bar chart with one fixed bar and three to set.
+     *
+     * @return qtype_graph_question
+     */
+    public function make_graph_question_bars(): qtype_graph_question {
+        return $this->make('bars');
+    }
+
+    /**
+     * Form data for the bar chart question.
+     *
+     * @return stdClass
+     */
+    public function get_graph_question_form_data_bars(): stdClass {
+        return self::form_data('bars');
     }
 }

@@ -93,6 +93,26 @@ final class definition_test extends \advanced_testcase {
         $this->assertEquals(1, $def->board['ymax']);
     }
 
+    public function test_bar_chart_has_one_bars_element(): void {
+        $bars = ['kind' => 'bars', 'id' => 'b', 'categories' => ['A', 'B'], 'answer' => [2, 3]];
+        $rule = [0 => ['type' => 'bar_heights', 'config' => ['element' => 'b', 'heights' => [2, 3]], 'fraction' => 1]];
+        $def = self::build(['board' => ['type' => 'bar', 'ymin' => 0], 'elements' => json_encode([$bars]), 'rules' => $rule]);
+        $def->check_variants();
+        $this->assertSame([], $def->errors);
+        // The x settings are not used on a bar chart.
+        $this->assertEquals([0, 1], [$def->board['xmin'], $def->board['xmax']]);
+        // No bars, two sets of bars, or anything else on the board are all refused.
+        $def = self::build(['board' => ['type' => 'bar'], 'elements' => json_encode([$bars, ['id' => 'c'] + $bars]),
+            'rules' => $rule]);
+        $this->assertArrayHasKey('elementsjson', $def->errors);
+        $def = self::build(['board' => ['type' => 'bar'], 'elements' => json_encode([$bars, ['kind' => 'point', 'id' => 'a']]),
+            'rules' => $rule]);
+        $this->assertArrayHasKey('elementsjson', $def->errors);
+        // And bars only go on a bar chart.
+        $def = self::build(['elements' => json_encode([$bars]), 'rules' => $rule]);
+        $this->assertArrayHasKey('elementsjson', $def->errors);
+    }
+
     public function test_model_answer_must_score_full_marks(): void {
         $def = self::build(['elements' => json_encode([['kind' => 'point', 'id' => 'a', 'answer' => [2, 2]]])]);
         $def->check_variants();

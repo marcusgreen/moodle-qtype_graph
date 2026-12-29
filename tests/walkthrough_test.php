@@ -89,6 +89,29 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_state(question_state::$gradedright);
     }
 
+    public function test_bar_chart(): void {
+        $q = test_question_maker::make_question('graph', 'bars');
+        $this->start_attempt_at_question($q, 'interactive', 1);
+        $prefix = preg_quote($this->quba->get_field_prefix($this->slot), '/');
+        // One height box per movable bar; the fixed bar shows its height as text.
+        $this->check_current_output(
+            new \question_pattern_expectation('/name="' . $prefix . 'b_y1"/'),
+            new \question_no_pattern_expectation('/name="' . $prefix . 'b_y0"/'),
+            new \question_pattern_expectation('/<th scope="row">Mon<\/th>\s*<td>5<\/td>/'),
+        );
+        $this->process_submission(['b_y1' => '3', 'b_y2' => '6', 'b_y3' => '2', '-submit' => 1]);
+        $this->check_current_output(new \question_pattern_expectation('/Check Wednesday\./'));
+        // Try again keeps the right bars and clears Wednesday.
+        $this->check_current_output(
+            $this->get_contains_hidden_expectation($this->quba->get_field_prefix($this->slot) . 'b_y1', '3'),
+            $this->get_does_not_contain_hidden_expectation($this->quba->get_field_prefix($this->slot) . 'b_y2'),
+        );
+        $this->process_submission(['-tryagain' => 1, 'b_y1' => '3', 'b_y3' => '2']);
+        $this->process_submission(['b_y1' => '3', 'b_y2' => '7', 'b_y3' => '2', '-submit' => 1]);
+        $this->check_current_state(question_state::$gradedright);
+        $this->check_current_mark(0.75 + 0.25 * (1 - 0.3333333));
+    }
+
     public function test_variant_is_used(): void {
         $q = test_question_maker::make_question('graph', 'variant');
         $q->questiontext = 'Plot ({a}, 2).';

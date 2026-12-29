@@ -28,12 +28,13 @@ namespace qtype_graph\local;
  */
 class board {
     /** Supported board types. */
-    const TYPES = ['cartesian', 'numberline'];
+    const TYPES = ['cartesian', 'numberline', 'bar'];
 
     /** Element kinds each board type allows. */
     const KINDS = [
         'cartesian' => ['point', 'pointset', 'line', 'function', 'fixedpoint'],
         'numberline' => ['point', 'pointset', 'interval', 'fixedpoint'],
+        'bar' => ['bars'],
     ];
 
     /** Default settings. */
@@ -65,6 +66,10 @@ class board {
         if ($board['type'] === 'numberline') {
             // One dimension: y is always 0, drawn in a short band around the line.
             $board = ['ymin' => -1.0, 'ymax' => 1.0, 'ystep' => 1.0, 'grid' => false] + $board;
+        }
+        if ($board['type'] === 'bar') {
+            // Categories go along x, one per bar, from the bars element; the x settings are not used.
+            $board = ['xmin' => 0.0, 'xmax' => 1.0, 'xstep' => 1.0] + $board;
         }
         foreach (['xmin', 'xmax', 'ymin', 'ymax', 'xstep', 'ystep', 'snap'] as $key) {
             if (!is_numeric($board[$key])) {

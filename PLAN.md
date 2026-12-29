@@ -32,7 +32,7 @@ renderer) knows it.
 |------|-------|-----------|-------|--------|
 | – | `cartesian` | drag points, sets, lines | – | done |
 | **B1** | `numberline` | mark values, set intervals with open/closed/infinite ends | 1-D board, interval element, value/interval rules | **done** (tools/b1check.js, 15 checks) |
-| B2 | `bar` (and histogram) | drag bar tops to heights | bar element, bar-height rule, category labels | planned |
+| **B2** | `bar` (and histogram) | drag bar tops to heights | bars element, bar-height rule, category labels | **done** (tools/b2check.js, 21 checks) |
 | B3 | cartesian options: labelled x-axis, map grid (A–J × 1–10), log axes, fraction steps | plot on different axes | axis label lists, log transform | planned |
 | B4 | statistics: dot plot, box plot | stack dots; drag five-number summary | dot-stack and box elements | planned |
 | B5 | `polar`, unit circle | place (r, θ), drag to an angle | polar transform, angle rules | later |
@@ -40,8 +40,35 @@ renderer) knows it.
 | B7 | pie chart, protractor, vectors | drag sectors, rays, arrows | circular boards, sector/vector elements | later |
 | – | constructions | geometric constructions | JSXGraph renderer | later |
 
-Order: B1 number line (planned since phase 1, broad demand), B2 bar chart,
+Order: B1 number line (planned since phase 1, broad demand), B2 bar chart (done),
 B3 cheap axis options for primary and data handling, then B4–B7 by audience.
+
+### B2: bar chart design
+
+- **Board:** `type: bar`; uses `ymin`, `ymax`, `ystep`, `snap`, `grid`, `xlabel`,
+  `ylabel`. x is not a setting: bar i stands at x = i + 1 and the engine sets
+  the x range from the number of categories.
+- **Bars element** (the only kind allowed, exactly one): `categories`, `start`
+  and `answer` heights (one per category, numbers or expressions), `fixed`
+  (bars given to students, no field, shown at their start height),
+  `touching` (histogram look). Categories live on the element, not the board,
+  so fields are known without the board. Fields `{id}_y{i}` for movable bars;
+  expression variables `{id}_y{i}` and `{id}_total`. Unanswered until a bar
+  is set; then untouched bars count at their start height.
+- **Rule:** `bar_heights` with `heights` per category, `null` to skip a bar.
+  One rule per bar gives credit bar by bar; rules now say which fields they
+  use (`rule::field_names()`), so *clear wrong parts* clears only wrong bars.
+- **Renderer:** y axis, grid and category names; bars as rectangles that
+  resize while dragged, height above each bar, grey fixed bars; model answer
+  and ghosts as dashed outlines; coordinate table has a Value box per movable
+  bar and text for fixed ones.
+- **Editor:** switching to a bar chart makes four bars (A–D) and clears the
+  default x/y labels; only the Select tool; panel edits categories, fixed
+  bars and touching; fixed bars move in Start mode only. Suggestions: one
+  rule per movable bar (recommended) or one for all. Templates "Draw a bar
+  chart" and "Complete a bar chart". AI prompt describes bar charts.
+- **Later:** unequal-width histograms (frequency density), grouped bars
+  (several series), horizontal bars.
 
 ### B1: number line design
 

@@ -30,6 +30,7 @@
     * expr - function expression
     * varnames - list of {name}: question variables, suggested in coordinate boxes
     * haslook, hasshape - whether colour, and shape and size, apply to this kind
+    * isbars, categories (one per line), touching, fixedbars - list of {name, index, checked}
     * shapes, colours, sizes - lists of {value, label, selected}; value '' is the default
 
     Example context (json):
@@ -114,6 +115,28 @@
         <div class="form-text small">{{#str}} editorcurvelater, qtype_graph {{/str}}</div>
     </div>
     {{/isfunction}}
+    {{#isbars}}
+    <div class="mb-2">
+        <label for="{{uid}}-categories" class="form-label small mb-0">{{#str}} editorcategories, qtype_graph {{/str}}</label>
+        <textarea class="form-control form-control-sm" id="{{uid}}-categories" data-prop="categories" rows="4"
+                  aria-describedby="{{uid}}-categories-help">{{categories}}</textarea>
+        <div class="form-text small" id="{{uid}}-categories-help">{{#str}} editorcategories_help, qtype_graph {{/str}}</div>
+    </div>
+    <div class="form-check mb-2">
+        <input type="checkbox" class="form-check-input" id="{{uid}}-touching" data-prop="touching" {{#touching}}checked{{/touching}}>
+        <label for="{{uid}}-touching" class="form-check-label small">{{#str}} editortouching, qtype_graph {{/str}}</label>
+    </div>
+    <fieldset class="mb-2">
+        <legend class="small mb-0">{{#str}} editorfixedbars, qtype_graph {{/str}}</legend>
+        {{#fixedbars}}
+        <div class="form-check">
+            <input type="checkbox" class="form-check-input" id="{{uid}}-fixed{{index}}" data-prop="fixedbar" data-index="{{index}}"
+                   {{#checked}}checked{{/checked}}>
+            <label for="{{uid}}-fixed{{index}}" class="form-check-label small">{{name}}</label>
+        </div>
+        {{/fixedbars}}
+    </fieldset>
+    {{/isbars}}
     {{#haslook}}
     <fieldset class="mb-2">
         <legend class="small fw-bold mb-1">{{#str}} editorlook, qtype_graph {{/str}}</legend>

@@ -43,6 +43,7 @@ abstract class rule {
         'value_at' => value_at::class,
         'values_unordered' => values_unordered::class,
         'interval_matches' => interval_matches::class,
+        'bar_heights' => bar_heights::class,
     ];
 
     /** @var array the rule configuration. */
@@ -118,6 +119,25 @@ abstract class rule {
      */
     public function element_ids(): array {
         return isset($this->config['element']) ? [$this->config['element']] : [];
+    }
+
+    /**
+     * Response fields this rule depends on. Used to clear wrong parts.
+     *
+     * By default all the fields of its elements; a rule that looks at part
+     * of an element (one bar of a chart) can say so.
+     *
+     * @param element[] $elements id => element.
+     * @return string[]
+     */
+    public function field_names(array $elements): array {
+        $fields = [];
+        foreach ($this->element_ids() as $id) {
+            if (isset($elements[$id])) {
+                $fields = array_merge($fields, array_keys($elements[$id]->response_fields()));
+            }
+        }
+        return $fields;
     }
 
     /**

@@ -291,3 +291,34 @@
     stroke: #c7254e;
     stroke-width: 2.5;
 }
+
+.que.graph .qtype_graph-bar,
+.qtype_graph-editor-board .qtype_graph-bar {
+    fill: #c7254e;
+    fill-opacity: .75;
+    stroke: #343a40;
+    stroke-width: 1;
+}
+
+.que.graph .qtype_graph-bar.qtype_graph-barfixed,
+.qtype_graph-editor-board .qtype_graph-bar.qtype_graph-barfixed {
+    fill: #6a737b;
+}
+
+.qtype_graph-editor-board .qtype_graph-bar.qtype_graph-locked {
+    fill: #fff;
+    stroke: #6f42c1;
+    stroke-dasharray: 2 2;
+}
+
+.que.graph .qtype_graph-barvalue,
+.qtype_graph-editor-board .qtype_graph-barvalue {
+    font-size: 12px;
+    fill: #343a40;
+}
+
+.que.graph rect.qtype_graph-model,
+.qtype_graph-editor-board rect.qtype_graph-model,
+.qtype_graph-editor-board rect.qtype_graph-ghost {
+    fill: none;
+}

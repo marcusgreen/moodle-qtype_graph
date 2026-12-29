@@ -28,6 +28,33 @@
 
 export default [
     {
+        key: 'barchart',
+        board: {type: 'bar', ymin: 0, ymax: 10, ystep: 1, snap: 1, xlabel: 'Pet', ylabel: 'Number of pupils'},
+        elements: [
+            {kind: 'bars', id: 'b', label: '', categories: ['Cat', 'Dog', 'Fish', 'Rabbit'], start: [0, 0, 0, 0],
+                answer: [6, 8, 3, 5]},
+        ],
+        rules: [
+            {type: 'bar_heights', config: {element: 'b', heights: [6, null, null, null]}},
+            {type: 'bar_heights', config: {element: 'b', heights: [null, 8, null, null]}},
+            {type: 'bar_heights', config: {element: 'b', heights: [null, null, 3, null]}},
+            {type: 'bar_heights', config: {element: 'b', heights: [null, null, null, 5]}},
+        ],
+    },
+    {
+        key: 'completebars',
+        board: {type: 'bar', ymin: 0, ymax: 20, ystep: 2, snap: 1, xlabel: 'Day', ylabel: 'Books borrowed'},
+        elements: [
+            {kind: 'bars', id: 'b', label: '', categories: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], start: [12, 7, 0, 0, 0],
+                fixed: [0, 1], answer: [12, 7, 15, 9, 4]},
+        ],
+        rules: [
+            {type: 'bar_heights', config: {element: 'b', heights: [null, null, 15, null, null]}},
+            {type: 'bar_heights', config: {element: 'b', heights: [null, null, null, 9, null]}},
+            {type: 'bar_heights', config: {element: 'b', heights: [null, null, null, null, 4]}},
+        ],
+    },
+    {
         key: 'markvalue',
         board: {type: 'numberline', xmin: -5, xmax: 5, xstep: 1, snap: 0.5, xlabel: ''},
         elements: [

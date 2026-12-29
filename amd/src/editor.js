@@ -54,8 +54,12 @@ const TOOLS = ['select', 'point', 'pointset', 'line', 'segment', 'ray', 'interva
 const BOARD_TOOLS = {
     cartesian: ['select', 'point', 'pointset', 'line', 'segment', 'ray', 'fixedpoint'],
     numberline: ['select', 'point', 'pointset', 'interval', 'fixedpoint'],
+    // A bar chart has one bars element, made when the board type is chosen: no tools to place things.
+    bar: ['select'],
 };
-const KINDS = ['point', 'pointset', 'line', 'fixedpoint', 'function', 'interval'];
+const KINDS = ['point', 'pointset', 'line', 'fixedpoint', 'function', 'interval', 'bars'];
+/** The bars a new bar chart starts with. */
+const NEW_BARS = {kind: 'bars', id: 'b', label: '', categories: ['A', 'B', 'C', 'D'], start: [0, 0, 0, 0]};
 /** Interval end types. */
 const ENDS = ['closed', 'open', 'inf'];
 const STYLES = ['line', 'segment', 'ray'];
@@ -96,8 +100,9 @@ const loadStrings = async() => {
         'suggest_point_on_function', 'suggest_point_at', 'suggest_line_matches', 'suggest_line_vertical',
         'suggest_points_unordered', 'suggest_points_all_on', 'suggest_point_count', 'variantof',
         'suggest_value_at', 'suggest_values_unordered', 'suggest_interval_matches',
+        'suggest_bar_height', 'suggest_bar_heights',
     ];
-    const names = ['label', 'expr', 'x', 'y', 'm', 'c', 'points', 'n', 'k'];
+    const names = ['label', 'expr', 'x', 'y', 'm', 'c', 'points', 'n', 'k', 'category', 'h'];
     const param = Object.fromEntries(names.map((n) => [n, `{${n}}`]));
     const values = await getStrings([
         ...keys.map((key) => ({key, component: 'qtype_graph', param: '{a}'})),
@@ -193,6 +198,10 @@ const readBoard = (form) => {
     if (type === 'numberline') {
         // As board::normalise(): one dimension, y fixed at 0.
         Object.assign(board, {ymin: -1, ymax: 1, ystep: 1, grid: false});
+    }
+    if (type === 'bar') {
+        // As board::normalise(): x is not used; the engine sets it from the categories.
+        Object.assign(board, {xmin: 0, xmax: 1, xstep: 1});
     }
     if (board.xmin >= board.xmax || board.ymin >= board.ymax || board.xstep <= 0 || board.ystep <= 0 || board.snap < 0) {
         return null;
@@ -493,6 +502,22 @@ class Editor {
             if (/^rule(type|fraction)\[/.test(e.target.name || '')) {
                 this.schedulePreview();
             } else if (e.target.name === 'boardtype') {
+                if (e.target.value === 'bar' && !this.elements.some((x) => x.kind === 'bars')) {
+                    // A bar chart needs its bars: start with four categories to rename.
+                    this.checkpoint();
+                    const bars = JSON.parse(JSON.stringify(NEW_BARS));
+                    bars.id = this.find(bars.id) ? this.newId('bars')[0] : bars.id;
+                    this.elements.push(bars);
+                    this.selected = bars.id;
+                    this.writeJson();
+                    // "x" and "y" mean nothing on a bar chart; the teacher names the axes.
+                    ['xlabel', 'ylabel'].forEach((name) => {
+                        const field = this.form.elements[name];
+                        if (field && ['x', 'y'].includes(field.value.trim())) {
+                            field.value = '';
+                        }
+                    });
+                }
                 this.setTool('select');
                 this.renderAll();
                 this.schedulePreview();
@@ -570,7 +595,7 @@ class Editor {
                 }
             }
         }
-        const base = {pointset: 's', line: 'l', fixedpoint: 'q', point: 'p', interval: 'i'}[kind];
+        const base = {pointset: 's', line: 'l', fixedpoint: 'q', point: 'p', interval: 'i', bars: 'b'}[kind];
         for (let n = 1; ; n++) {
             const id = n === 1 ? base : `${base}${n}`;
             if (!used.has(id)) {
@@ -929,6 +954,24 @@ class Editor {
                     }
                     return;
                 }
+                case 'bars': {
+                    const n = Array.isArray(e.categories) ? e.categories.length : 0;
+                    const heightsOk = (v) => v === undefined || (Array.isArray(v) && v.length === n && v.every(isNum));
+                    if (!n || !heightsOk(e.start) || !heightsOk(e[key])) {
+                        locked.add(e.id);
+                        return;
+                    }
+                    const start = e.start || e.categories.map(() => 0);
+                    // Teachers set fixed bars in Start mode; in Answer mode they stay at their start height.
+                    const fixed = this.mode === 'start' ? [] : (e.fixed || []);
+                    const heights = (e[key] || start).map((h, i) => (fixed.includes(i) ? start[i] : h));
+                    const bars = {categories: e.categories, touching: !!e.touching, colour: e.colour};
+                    elements.push({...base, kind: 'bars', ...bars, fixed, start: heights});
+                    if (heightsOk(e[other]) && e[other]) {
+                        ghosts.push({kind: 'bars', ...bars, model: e[other]});
+                    }
+                    return;
+                }
                 case 'fixedpoint': {
                     const partial = this.mode === 'start' && this.axisLock(e.at, (this.serverById[e.id] || {}).at);
                     if (partial) {
@@ -986,6 +1029,11 @@ class Editor {
         switch (e.kind) {
             case 'function':
                 return srv.points ? [{id: e.id, kind: 'function', interactive: false, colour: e.colour, points: srv.points}] : [];
+            case 'bars': {
+                const heights = this.mode === 'start' ? srv.start : srv.model;
+                return Array.isArray(heights) ? [{id: e.id, kind: 'bars', interactive: false, categories: srv.categories,
+                    touching: srv.touching, heights}] : [];
+            }
             case 'fixedpoint':
                 return isPair(srv.at) ? [point(srv.at, label)] : [];
             case 'point':
@@ -1236,6 +1284,11 @@ class Editor {
             isline: e.kind === 'line',
             isfixedpoint: e.kind === 'fixedpoint',
             isfunction: e.kind === 'function',
+            isbars: e.kind === 'bars',
+            categories: Array.isArray(e.categories) ? e.categories.join('\n') : '',
+            touching: !!e.touching,
+            fixedbars: (Array.isArray(e.categories) ? e.categories : []).map((name, index) => ({name, index,
+                checked: (e.fixed || []).includes(index)})),
             intray: e.kind === 'point' && e.start === undefined,
             startx: pair(e.start, 0),
             starty: pair(e.start, 1),
@@ -1252,7 +1305,7 @@ class Editor {
             varnames: this.variableNames().map((name) => ({name})),
             haslook: e.kind !== undefined,
             // Interval ends are always drawn as included, not included or arrows.
-            hasshape: e.kind !== 'function' && e.kind !== 'interval',
+            hasshape: !['function', 'interval', 'bars'].includes(e.kind),
             shapes: SHAPES.map((value, i) => ({value: i ? value : '', label: str(`shape_${value}`),
                 selected: (e.shape || 'circle') === value})),
             colours: [{value: '', label: str('lookdefault'), selected: !e.colour},
@@ -1324,6 +1377,8 @@ class Editor {
             e[this.key] = points;
         } else if (e.kind === 'interval' && points.every((p) => p)) {
             e[this.key] = points.map((p, i) => [p[0], item.ends[i]]);
+        } else if (e.kind === 'bars') {
+            e[this.key] = points.map((p) => p[1]);
         }
         this.writeJson();
         this.renderPanel();
@@ -1563,6 +1618,46 @@ class Editor {
             case 'expr':
                 e.expr = input.value;
                 break;
+            case 'categories': {
+                const names = input.value.split('\n').map((t) => t.trim()).filter((t) => t !== '');
+                if (!names.length) {
+                    return;
+                }
+                // Keep heights in step: new categories start at 0, removed ones take their heights with them.
+                const resize = (list) => names.map((_, i) => (Array.isArray(list) && list[i] !== undefined ? list[i] : 0));
+                e.categories = names;
+                e.start = resize(e.start);
+                if (e.answer) {
+                    e.answer = resize(e.answer);
+                }
+                if (e.fixed) {
+                    e.fixed = e.fixed.filter((i) => i < names.length);
+                }
+                redrawPanel = true;
+                break;
+            }
+            case 'touching':
+                if (input.checked) {
+                    e.touching = true;
+                } else {
+                    delete e.touching;
+                }
+                break;
+            case 'fixedbar': {
+                const index = parseInt(input.dataset.index, 10);
+                const fixed = new Set(e.fixed || []);
+                if (input.checked) {
+                    fixed.add(index);
+                } else {
+                    fixed.delete(index);
+                }
+                if (fixed.size) {
+                    e.fixed = [...fixed].sort((a, b) => a - b);
+                } else {
+                    delete e.fixed;
+                }
+                break;
+            }
         }
         this.writeJson();
         this.renderBoard();

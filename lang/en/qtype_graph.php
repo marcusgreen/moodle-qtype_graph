@@ -53,8 +53,10 @@ $string['aireplacetitle'] = 'Replace the board?';
 $string['aisuggestedtext'] = 'Suggested question text:';
 $string['aiuse'] = 'Use the draft';
 $string['aiusetext'] = 'Use this question text';
+$string['barvalue'] = '{$a->label}: {$a->value}';
 $string['board'] = 'Board';
 $string['boardtype'] = 'Board type';
+$string['boardtype_bar'] = 'Bar chart';
 $string['boardtype_cartesian'] = 'Cartesian (x, y)';
 $string['boardtype_numberline'] = 'Number line';
 $string['colour_black'] = 'Black';
@@ -88,12 +90,15 @@ $string['editoradded'] = '{$a} added.';
 $string['editoradvanced'] = 'Advanced: edit JSON';
 $string['editoranswer'] = 'Answer';
 $string['editorboard'] = 'Question board. Press Enter to place the chosen tool at the centre.';
+$string['editorcategories'] = 'Categories';
+$string['editorcategories_help'] = 'One per line, left to right.';
 $string['editorcolour'] = 'Colour';
 $string['editorcoordhelp'] = 'Type a number, or a variable such as a to tie a coordinate to it: the point then moves along the other axis only.';
 $string['editorcurvelater'] = 'Curves are drawn on the student board. Drawing them here comes with the server preview.';
 $string['editordelete'] = 'Delete element';
 $string['editordeleted'] = '{$a} deleted.';
 $string['editorend'] = 'End {$a}';
+$string['editorfixedbars'] = 'Fixed bars (students cannot move them)';
 $string['editorhelp_select'] = 'Drag points to move them. Choose a tool to add elements, or an element in the list to change it.';
 $string['editorhelp_tool'] = '{$a}: click the board to place. Press Escape to stop.';
 $string['editorhistory'] = 'Undo and redo';
@@ -117,6 +122,7 @@ $string['editorsize'] = 'Size';
 $string['editorstart'] = 'Start';
 $string['editorstyle'] = 'Style';
 $string['editortools'] = 'Tools';
+$string['editortouching'] = 'Bars touch (histogram)';
 $string['editorusesvariables'] = 'uses variables, not drawn here yet';
 $string['elements'] = 'Elements';
 $string['elementsjson'] = 'Elements (JSON)';
@@ -133,6 +139,10 @@ On a number line board:
 * interval: {"kind": "interval", "id": "i", "label": "I", "answer": [[-2, "open"], [3, "closed"]]}. Each end is "closed" (included), "open" (not included) or "inf" (goes on forever that way). Students click an end to change it.
 * point and pointset work as on other boards, with y = 0. Lines and curves cannot be used.
 
+On a bar chart board:
+
+* bars: {"kind": "bars", "id": "b", "categories": ["Cats", "Dogs", "Fish"], "start": [0, 0, 0], "answer": [4, 7, 2], "fixed": [0], "touching": false}. One bar per category; students drag the bar tops. "fixed" lists bars (counting from 0) students cannot move. "touching": true draws a histogram. A bar chart has exactly one bars element and nothing else. The y settings and snap step apply to the bar heights; the x settings are not used.
+
 Fixed kinds:
 
 * function: {"kind": "function", "id": "f", "expr": "a*x^2 + b", "domain": [-5, 5]}
@@ -142,6 +152,11 @@ Points, point sets, lines and fixed points can also have "shape" (circle, square
 
 Numbers can be expressions that use the question variables. "start" and "answer" are optional; "answer" is the model answer shown in review and must score 100%.';
 $string['entercoordinates'] = 'Enter coordinates as numbers';
+$string['errorbarsallfixed'] = 'Bars {$a}: at least one bar must be movable.';
+$string['errorbarscategories'] = 'Bars {$a->id} need a list of 1 to {$a->max} category names.';
+$string['errorbarsfixed'] = 'Bars {$a}: "fixed" must list bar numbers, counting from 0.';
+$string['errorbarsheights'] = '{$a->where} must list {$a->n} heights, one per category.';
+$string['errorbarsone'] = 'A bar chart needs exactly one bars element.';
 $string['errorboard'] = 'Invalid board setting: {$a}';
 $string['errorelementboard'] = '{$a->kind} {$a->id} cannot be used on a {$a->board} board.';
 $string['errorelementduplicate'] = 'Element id "{$a}" is used more than once.';
@@ -175,6 +190,7 @@ $string['intervalend_closed'] = 'Included (●)';
 $string['intervalend_inf'] = 'Goes on forever';
 $string['intervalend_open'] = 'Not included (○)';
 $string['intervalendis'] = '{$a->label}: {$a->end}';
+$string['kind_bars'] = 'Bars';
 $string['kind_fixedpoint'] = 'Fixed point';
 $string['kind_function'] = 'Curve';
 $string['kind_interval'] = 'Interval';
@@ -197,8 +213,12 @@ $string['pluginnameadding'] = 'Adding a graph question';
 $string['pluginnameediting'] = 'Editing a graph question';
 $string['pluginnamesummary'] = 'Students drag points and lines on a graph. Marked by flexible rules, with random variants.';
 $string['pointat'] = '{$a->label} at x {$a->x}, y {$a->y}';
+$string['preset_barchart'] = 'Draw a bar chart';
+$string['preset_barchart_desc'] = 'set four bars from a table of data';
 $string['preset_bestfit'] = 'Line of best fit';
 $string['preset_bestfit_desc'] = 'draw a line of best fit through data';
+$string['preset_completebars'] = 'Complete a bar chart';
+$string['preset_completebars_desc'] = 'two bars given, students add the rest';
 $string['preset_drawline'] = 'Draw a line';
 $string['preset_drawline_desc'] = 'drag a line onto y = 2x + 1';
 $string['preset_inequality'] = 'Show an inequality';
@@ -241,7 +261,8 @@ $string['ruleconfig_help'] = 'Settings for the rule, as a JSON object. "tol" (to
 * value_at (number line): {"element": "a", "value": 3}
 * values_unordered (number line): {"element": "s", "values": [-2, 3]}
 * interval_matches (number line): {"element": "i", "from": -2, "from_closed": false, "to": 3, "to_closed": true}. Use null for an end that goes on forever, e.g. x > 1 is {"from": 1, "from_closed": false, "to": null}.
-* expression: {"expr": "abs(a_y - 2*a_x + 3) < 0.1"}. Points give a_x, a_y; point sets give s_n, s_x0, s_y0, ...; lines give l_x0 ... l_y1, l_m (slope) and l_c (intercept).';
+* bar_heights (bar chart): {"element": "b", "heights": [4, 7, 2]}. Use null to skip a bar, e.g. [null, 7, null] marks the second bar only.
+* expression: {"expr": "abs(a_y - 2*a_x + 3) < 0.1"}. Points give a_x, a_y; point sets give s_n, s_x0, s_y0, ...; lines give l_x0 ... l_y1, l_m (slope) and l_c (intercept); bars give b_y0, b_y1, ... and b_total.';
 $string['rulefailed'] = '{$a}: not met';
 $string['rulefeedback'] = 'Feedback if not met';
 $string['rulefraction'] = 'Weight';
@@ -251,6 +272,7 @@ $string['rulenotmet'] = 'not met';
 $string['rulepassed'] = '{$a}: met';
 $string['rules'] = 'Marking rules';
 $string['ruletotal'] = 'Total weight of rules: {$a}%';
+$string['ruletype_bar_heights'] = 'Bars have heights';
 $string['ruletype_expression'] = 'Expression is true';
 $string['ruletype_interval_matches'] = 'Interval matches';
 $string['ruletype_line_matches'] = 'Line has equation';
@@ -276,6 +298,8 @@ $string['snap_help'] = 'Points snap to multiples of this value. 0 turns snapping
 $string['style_line'] = 'Line';
 $string['style_ray'] = 'Ray';
 $string['style_segment'] = 'Segment';
+$string['suggest_bar_height'] = 'Bar {$a->category} is {$a->h}';
+$string['suggest_bar_heights'] = 'All bars are right: {$a->points}';
 $string['suggest_interval_matches'] = '{$a->label} is the interval {$a->points}';
 $string['suggest_line_matches'] = '{$a->label} has slope {$a->m} and y-intercept {$a->c}';
 $string['suggest_line_vertical'] = '{$a->label} is the vertical line x = {$a->x}';

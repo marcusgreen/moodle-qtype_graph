@@ -125,6 +125,14 @@ class definition {
                 return $def;
             }
         }
+        // A bar chart has exactly one set of bars, which carries the categories.
+        if (
+            ($def->board['type'] ?? '') === 'bar'
+                && count(array_filter($def->elements, fn($e) => $e->kind() === 'bars')) !== 1
+        ) {
+            $def->errors['elementsjson'] = get_string('errorbarsone', 'qtype_graph');
+            return $def;
+        }
         if (!array_filter($def->elements, fn($e) => $e->is_interactive())) {
             $def->errors['elementsjson'] = get_string('errornointeractive', 'qtype_graph');
         }

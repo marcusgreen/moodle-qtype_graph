@@ -105,6 +105,17 @@ final class questiontype_test extends \advanced_testcase {
         $this->assertSame('interval', $q->elements['i']->kind());
     }
 
+    public function test_bar_chart_save_and_load(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $saved = $this->create('bars');
+        $q = question_bank::load_question($saved->id);
+        $this->assertSame('bar', $q->board['type']);
+        $this->assertSame(['Mon', 'Tue', 'Wed', 'Thu'], $q->elements['b']->categories());
+        $this->assertCount(3, $q->rules);
+        $this->assertEquals(1, $q->grade_response($q->get_correct_response())[0]);
+    }
+
     public function test_delete(): void {
         global $DB;
         $this->resetAfterTest();

@@ -130,13 +130,23 @@ Notes:
 
 ## Boards
 
-`local\board` holds the board types (`TYPES`: `cartesian`, `numberline`), the
+`local\board` holds the board types (`TYPES`: `cartesian`, `numberline`, `bar`), the
 element kinds each allows (`KINDS`), and `normalise()`. The type travels
 **inside** the board settings as `type`, so everything that gets the board –
 the definition, the preview service, `export_board()`, the JS engine and
 renderer – knows it. The `boardtype` column is the authority when loading
 (older `boardconfig` JSON has no type). `qtype_graph::board_from_form()` adds
 the form's `boardtype` select as `type`.
+
+A bar chart (`bar`) has one `bars` element, which carries the categories (so
+`response_fields()` and `read()` need no board); `definition` refuses any
+other element, or more than one set of bars. `normalise()` sets `xmin 0`,
+`xmax 1`, `xstep 1` as placeholders; the engine replaces them with
+`0.5 … n + 0.5` from the categories, so bar i stands at x = i + 1. y is the
+height, snapped and clamped as usual. Bars grow from 0, or from the nearest
+edge if 0 is off the board. The renderer's `renderBarAxes()` draws the y axis
+and the category names; bars are rectangles in the dynamic layer, resized
+during a drag (`resizeBar()`), with a handle on each movable bar.
 
 A number line is a cartesian board with y pinned: `normalise()` sets
 `ymin -1`, `ymax 1`, `ystep 1`, no grid; the engine's `constrain()` keeps
@@ -184,6 +194,7 @@ Values and response fields:
 | `pointset` | list of `[x, y]` | `{id}_n`, `{id}_x0`, `{id}_y0` … up to `max` |
 | `line` | `[[x0, y0], [x1, y1]]` | `{id}_x0`, `{id}_y0`, `{id}_x1`, `{id}_y1` |
 | `interval` (number line) | `lo`, `loclosed`, `hi`, `hiclosed` (`null` = infinite), `ends` | `{id}_x0`, `{id}_e0`, `{id}_x1`, `{id}_e1` (`e` = `closed`/`open`/`inf`) |
+| `bars` (bar chart) | list of heights, one per category (fixed bars at their start height) | `{id}_y{i}` for each bar not in `fixed`; expressions also get `{id}_total` |
 | `function`, `fixedpoint` | – (not interactive) | – |
 
 The same names are the expression variables, so a teacher can write
@@ -200,7 +211,10 @@ config against the question's elements. A rule has `fraction`, `feedback`,
 - `passes(array $values, evaluator $ev, float $defaulttol): bool`;
   `$values` is element id ⇒ value from `element::read()`; `$ev` already has
   the variant's variables and every element's expression variables.
-- `element_ids()`: elements it depends on, used by *clear wrong parts*.
+- `element_ids()`: elements it depends on.
+- `field_names($elements)`: response fields it depends on, used by *clear
+  wrong parts*; by default every field of `element_ids()`. `bar_heights`
+  names only the bars it checks, so a wrong bar is cleared and right ones kept.
 
 Tolerance comes from `config['tol']` or `board::default_tolerance()` (half
 the snap step, or 1% of the x range).
@@ -278,7 +292,7 @@ the question can't change an attempt's numbers.
 | `grade_response()` | sum of fractions of passed rules, clamped to 0..1 |
 | `compute_final_grade()` | per rule: its fraction × (1 − penalty × tries before it was first met) |
 | `get_num_parts_right()` | passed rules / all rules |
-| `clear_wrong_from_response()` | drops fields of elements used only by failed rules |
+| `clear_wrong_from_response()` | drops fields used only by failed rules (`rule::field_names()`) |
 | `classify_response()` | one subquestion per rule: met / not met (response analysis) |
 | `get_correct_response()` | from the elements' model answers |
 | `export_board($withmodel)` | JSON for the renderer: board, renderer name, elements (with `model` for review) |
@@ -453,7 +467,8 @@ first when needed.
 
 1. Add `classes/local/rule/my_rule.php` extending `rule`: `type()`,
    `validate($elements)` (use `require_element()`, `require_numbers()`),
-   `passes()`, and `element_ids()` if it isn't just `config['element']`.
+   `passes()`, and `element_ids()` if it isn't just `config['element']` (and
+   `field_names()` if it checks only some of an element's fields).
 2. Register it in `rule::TYPES`.
 3. Strings: `ruletype_my_rule`, and document it in `ruleconfig_help` and
    [userdocs.md](userdocs.md).
@@ -538,9 +553,10 @@ node tools/e4check.js <categoryid> <cmid>     # templates, undo, axis locks (new
 node tools/e5check.js <categoryid> <cmid>     # AI drafting: one real AI request
 node tools/lookcheck.js <categoryid> <cmid>   # marker shapes, colours, sizes (new question)
 node tools/b1check.js <categoryid> <cmid>     # number line: editor, Try it, save, student view (saves a question)
+node tools/b2check.js <categoryid> <cmid>     # bar chart: editor, drag, fixed bars, Try it, save, student view (saves a question)
 node tools/quizcheck.js <quizcmid> ['{"field": "value"}']
 node tools/docshots.js <questionid> <categoryid> <cmid>   # screenshots for userdocs
-php tools/samples.php <courseid> <qbankid> [examples|easy]  # sample questions + quiz
+php tools/samples.php <courseid> <qbankid> [examples|easy] [quizcmid]  # sample questions + quiz (or add missing ones to a quiz)
 ```
 
 The Behat feature `tests/behat/preview.feature` has not been run yet. CI is in

@@ -60,6 +60,19 @@ final class question_test extends \advanced_testcase {
         $this->assertSame('numberline', $q->export_board(false)['board']['type']);
     }
 
+    public function test_bar_chart(): void {
+        $q = test_question_maker::make_question('graph', 'bars');
+        $this->assertSame(['b_y1', 'b_y2', 'b_y3'], array_keys($q->get_expected_data()));
+        $this->assertFalse($q->is_gradable_response([]));
+        // Tuesday right only: half marks; Monday is fixed and needs no answer.
+        $this->assertEquals(0.5, $q->grade_response(['b_y1' => '3', 'b_y2' => '0', 'b_y3' => '0'])[0]);
+        $this->assertEquals(1, $q->grade_response($q->get_correct_response())[0]);
+        $this->assertSame(['b_y1' => '3', 'b_y2' => '7', 'b_y3' => '2'], $q->get_correct_response());
+        $this->assertSame('Visits: Mon 5, Tue 3, Wed 7, Thu 2', $q->summarise_response($q->get_correct_response()));
+        $this->assertSame([1, 3], $q->get_num_parts_right(['b_y1' => '3', 'b_y2' => '1', 'b_y3' => '1']));
+        $this->assertSame('bar', $q->export_board(false)['board']['type']);
+    }
+
     public function test_complete_and_gradable(): void {
         $q = test_question_maker::make_question('graph', 'twopoints');
         $this->assertFalse($q->is_gradable_response([]));

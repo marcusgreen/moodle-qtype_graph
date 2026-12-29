@@ -38,6 +38,9 @@ const NUMBERLINE_HEIGHT = 80;
 /** Height of the tray for unplaced points. */
 const TRAY = 50;
 
+/** Space between a movable bar's top and its height label, clear of the handle. */
+const BAR_VALUE_GAP = 18;
+
 /** How far, in pixels, the pointer must move before a press becomes a drag. */
 const DRAG_THRESHOLD = 5;
 
@@ -150,6 +153,7 @@ export default class SvgRenderer {
      * @param {Function} options.onChange called with an item id after a change
      * @param {Function} options.announce called with text for screen readers
      * @param {Function} options.describe (label, x, y) => accessible name
+     * @param {Function} [options.describeValue] (category, height) => accessible name of a bar
      * @param {object} options.strings addpoint, removepoint
      * @param {Array} options.models element definitions with model answers, for review
      * @param {Array} [options.ghosts] element definitions with model positions, drawn faintly (editor)
@@ -165,6 +169,9 @@ export default class SvgRenderer {
         this.focusKey = null;
         const b = model.board;
         this.oned = b.type === 'numberline';
+        this.bar = b.type === 'bar';
+        /** Bar rectangles and value labels by handle key, so a drag can resize them as it goes. */
+        this.barParts = {};
         this.plotH = this.oned ? NUMBERLINE_HEIGHT : SIZE;
         this.scaleX = SIZE / (b.xmax - b.xmin);
         this.scaleY = this.plotH / (b.ymax - b.ymin);
@@ -246,12 +253,17 @@ export default class SvgRenderer {
         g.replaceChildren();
         if (this.oned) {
             this.renderNumberLine(g);
+        } else if (this.bar) {
+            this.renderBarAxes(g);
         } else {
             this.renderAxes(g);
         }
 
         this.model.fixed.forEach((def) => {
-            if (def.kind === 'function' && def.points) {
+            if (def.kind === 'bars' && def.heights) {
+                // Editor only: bars whose heights use variables, drawn but not draggable.
+                def.heights.forEach((h, i) => this.drawBar(def, i, h, g, 'qtype_graph-bar qtype_graph-locked'));
+            } else if (def.kind === 'function' && def.points) {
                 colourise(this.drawCurve(def.points, g), def.colour, 'stroke');
             } else if (def.kind === 'fixedline' && def.points) {
                 // Editor only: a line whose ends use variables, drawn but not draggable.
@@ -350,6 +362,128 @@ export default class SvgRenderer {
     }
 
     /**
+     * The bars element on this board, interactive or fixed (it carries the categories).
+     *
+     * @returns {object|null} its definition
+     */
+    barsDef() {
+        const item = [...this.model.items.values()].find((it) => it.def.kind === 'bars');
+        return item ? item.def : this.model.fixed.find((d) => d.kind === 'bars') || null;
+    }
+
+    /**
+     * Height bars grow from: 0, or the nearest edge of the board if 0 is off it.
+     *
+     * @returns {number}
+     */
+    barBase() {
+        const b = this.model.board;
+        return Math.min(b.ymax, Math.max(b.ymin, 0));
+    }
+
+    /**
+     * Axes of a bar chart: a numbered y axis with grid lines, and the category names along x.
+     *
+     * @param {SVGElement} g
+     */
+    renderBarAxes(g) {
+        const b = this.model.board;
+        const [left, top] = this.toPx([b.xmin, b.ymax]);
+        const [right, bottom] = this.toPx([b.xmax, b.ymin]);
+        el('rect', {x: left, y: top, width: right - left, height: bottom - top, 'class': 'qtype_graph-plot'}, g);
+        for (let y = Math.ceil(b.ymin / b.ystep) * b.ystep; y <= b.ymax + 1e-9; y += b.ystep) {
+            const [, py] = this.toPx([b.xmin, y]);
+            if (b.grid) {
+                el('line', {x1: left, y1: py, x2: right, y2: py, 'class': 'qtype_graph-grid'}, g);
+            }
+            el('text', {x: left - 4, y: py + 4, 'class': 'qtype_graph-tick', 'text-anchor': 'end'}, g)
+                .textContent = fmt(Math.abs(y) < 1e-9 ? 0 : y);
+        }
+        const [, basepx] = this.toPx([b.xmin, this.barBase()]);
+        el('line', {x1: left, y1: basepx, x2: right, y2: basepx, 'class': 'qtype_graph-axis'}, g);
+        el('line', {x1: left, y1: top, x2: left, y2: bottom, 'class': 'qtype_graph-axis'}, g);
+        const def = this.barsDef();
+        (def ? def.categories : []).forEach((name, i) => {
+            const [px] = this.toPx([i + 1, 0]);
+            el('text', {x: px, y: bottom + 14, 'class': 'qtype_graph-tick', 'text-anchor': 'middle'}, g).textContent = name;
+        });
+        if (b.xlabel) {
+            el('text', {x: (left + right) / 2, y: bottom + 28, 'class': 'qtype_graph-axislabel', 'text-anchor': 'middle'}, g)
+                .textContent = b.xlabel;
+        }
+        if (b.ylabel) {
+            el('text', {x: left, y: top - 8, 'class': 'qtype_graph-axislabel'}, g).textContent = b.ylabel;
+        }
+    }
+
+    /**
+     * Position of bar i at height h, in SVG units.
+     *
+     * @param {object} def bars definition
+     * @param {number} i
+     * @param {number} h
+     * @returns {object} x, y, width, height
+     */
+    barBox(def, i, h) {
+        const width = this.scaleX * (def.touching ? 1 : 0.6);
+        const [cx, py] = this.toPx([i + 1, h]);
+        const [, basepx] = this.toPx([i + 1, this.barBase()]);
+        return {x: cx - width / 2, y: Math.min(py, basepx), width, height: Math.abs(basepx - py)};
+    }
+
+    /**
+     * Draw bar i.
+     *
+     * @param {object} def bars definition
+     * @param {number} i
+     * @param {number} h height
+     * @param {SVGElement} g
+     * @param {string} cls
+     * @returns {SVGElement} the rectangle
+     */
+    drawBar(def, i, h, g, cls) {
+        const rect = el('rect', {...this.barBox(def, i, h), 'class': cls}, g);
+        return rect;
+    }
+
+    /**
+     * Move a bar's rectangle and value label to a new height during a drag.
+     *
+     * @param {string} key handle key
+     * @param {object} def bars definition
+     * @param {number} i
+     * @param {number} h
+     */
+    resizeBar(key, def, i, h) {
+        const parts = this.barParts[key];
+        if (!parts) {
+            return;
+        }
+        const box = this.barBox(def, i, h);
+        Object.entries(box).forEach(([k, v]) => parts.rect.setAttribute(k, v));
+        parts.text.setAttribute('y', box.y - BAR_VALUE_GAP);
+        parts.text.textContent = fmt(h);
+    }
+
+    /**
+     * Accessible name of a handle at a position.
+     *
+     * @param {object} item engine item
+     * @param {number} i handle index
+     * @param {number[]} p position
+     * @returns {string}
+     */
+    describeHandle(item, i, p) {
+        const def = item.def;
+        if (def.kind === 'bars') {
+            const name = def.categories[i];
+            return this.options.describeValue ? this.options.describeValue(name, p[1]) : `${name}: ${fmt(p[1])}`;
+        }
+        const label = def.kind === 'point' ? (def.label || def.id) : `${def.label || def.id}${i + 1}`;
+        return this.options.describe(label, p[0], p[1]);
+    }
+
+    /**
      * The bar of an interval, with arrows for ends that go on forever.
      *
      * @param {Array} ends [[x, type], [x, type]]
@@ -407,6 +541,10 @@ export default class SvgRenderer {
      */
     drawModel(def, g, cls = 'qtype_graph-model') {
         if (!def.model) {
+            return;
+        }
+        if (def.kind === 'bars') {
+            def.model.forEach((h, i) => this.drawBar(def, i, h, g, cls));
             return;
         }
         if (def.kind === 'interval') {
@@ -479,12 +617,36 @@ export default class SvgRenderer {
     renderDynamic() {
         const g = this.dynamic;
         g.replaceChildren();
+        this.barParts = {};
         let trayx = MARGIN + 20;
         const trayy = this.plotH + 2 * MARGIN + TRAY / 2;
         this.model.items.forEach((item, id) => {
             const def = item.def;
             if (def.kind === 'line' && item.points[0] && item.points[1]) {
                 colourise(this.drawLine(def.style, item.points[0], item.points[1], g, 'qtype_graph-line'), def.colour, 'stroke');
+            }
+            if (def.kind === 'bars') {
+                item.points.forEach(([, h], i) => {
+                    const fixed = item.fixed.has(i);
+                    const rect = this.drawBar(def, i, h, g, 'qtype_graph-bar' + (fixed ? ' qtype_graph-barfixed' : ''));
+                    if (!fixed) {
+                        colourise(rect, def.colour, 'fill');
+                    }
+                    const box = this.barBox(def, i, h);
+                    // The height above each bar, clear of the handle on bars that move.
+                    const text = el('text', {x: box.x + box.width / 2, y: box.y - (fixed ? 6 : BAR_VALUE_GAP),
+                        'class': 'qtype_graph-barvalue', 'text-anchor': 'middle'}, g);
+                    text.textContent = fmt(h);
+                    this.barParts[`${id}:${i}`] = {rect, text};
+                });
+                // Handles only for the bars students can move.
+                item.points.forEach((p, i) => {
+                    if (!item.fixed.has(i)) {
+                        const [px, py] = this.toPx(p);
+                        this.drawHandle(item, id, i, px, py, p, g);
+                    }
+                });
+                return;
             }
             if (def.kind === 'interval' && item.points[0] && item.points[1]) {
                 const ends = item.points.map((p, i) => [p[0], item.ends[i]]);
@@ -535,7 +697,8 @@ export default class SvgRenderer {
      */
     drawHandle(item, id, i, px, py, p, g) {
         const def = item.def;
-        const label = def.kind === 'point' ? (def.label || def.id) : `${def.label || def.id}${i + 1}`;
+        const label = def.kind === 'point' ? (def.label || def.id)
+            : def.kind === 'bars' ? '' : `${def.label || def.id}${i + 1}`;
         const key = `${id}:${i}`;
         const h = el('g', {
             'class': 'qtype_graph-handle' + (p ? '' : ' qtype_graph-intray')
@@ -563,9 +726,11 @@ export default class SvgRenderer {
         if (this.options.selected !== id) {
             colourise(m, def.colour, shape === 'cross' || !p || end === 'open' ? 'stroke' : 'fill');
         }
-        el('text', {x: r + 3, y: -r - 3, 'class': 'qtype_graph-label'}, h).textContent = label;
+        if (label) {
+            el('text', {x: r + 3, y: -r - 3, 'class': 'qtype_graph-label'}, h).textContent = label;
+        }
         const endText = end && this.options.strings.ends ? `, ${this.options.strings.ends[end]}` : '';
-        h.setAttribute('aria-label', p ? this.options.describe(label, p[0], p[1]) + endText : label);
+        h.setAttribute('aria-label', p ? this.describeHandle(item, i, p) + endText : label);
         if (this.options.readonly) {
             h.setAttribute('role', 'img');
             return;
@@ -652,6 +817,10 @@ export default class SvgRenderer {
             const p = this.model.items.get(this.drag.id).points[this.drag.i];
             const [px, py] = this.toPx(p);
             this.drag.node.setAttribute('transform', `translate(${px},${py})`);
+            const def = this.model.items.get(this.drag.id).def;
+            if (def.kind === 'bars') {
+                this.resizeBar(this.drag.key, def, this.drag.i, p[1]);
+            }
             this.drag.moved = true;
         }
     }
@@ -692,8 +861,7 @@ export default class SvgRenderer {
         const item = this.model.items.get(id);
         const p = item.points[i];
         if (p) {
-            const label = item.def.kind === 'point' ? (item.def.label || id) : `${item.def.label || id}${i + 1}`;
-            this.options.announce(this.options.describe(label, p[0], p[1]));
+            this.options.announce(this.describeHandle(item, i, p));
         }
     }
 

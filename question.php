@@ -277,19 +277,18 @@ class qtype_graph_question extends question_graded_automatically_with_countback 
         $results = $this->evaluate_rules($response);
         $keep = [];
         $clear = [];
+        // Fields used by a rule that is met are kept, even if a failed rule uses them too.
         foreach ($results as $no => $passed) {
-            foreach ($this->rules[$no]->element_ids() as $id) {
+            foreach ($this->rules[$no]->field_names($this->elements) as $field) {
                 if ($passed) {
-                    $keep[$id] = true;
+                    $keep[$field] = true;
                 } else {
-                    $clear[$id] = true;
+                    $clear[$field] = true;
                 }
             }
         }
-        foreach (array_diff_key($clear, $keep) as $id => $notused) {
-            foreach (array_keys($this->elements[$id]->response_fields()) as $field) {
-                unset($response[$field]);
-            }
+        foreach (array_diff_key($clear, $keep) as $field => $notused) {
+            unset($response[$field]);
         }
         return $response;
     }

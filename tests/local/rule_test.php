@@ -46,6 +46,7 @@ final class rule_test extends \advanced_testcase {
             ['kind' => 'line', 'id' => 'l'],
             ['kind' => 'function', 'id' => 'f', 'expr' => 'x^2'],
             ['kind' => 'interval', 'id' => 'i'],
+            ['kind' => 'bars', 'id' => 'b', 'categories' => ['A', 'B', 'C']],
             ] as $config
         ) {
             $element = element::create($config);
@@ -103,6 +104,11 @@ final class rule_test extends \advanced_testcase {
                 'to' => null], ['i' => interval::to_value([[1, 'open'], [10, 'closed']])], false],
             'interval unanswered' => ['interval_matches', ['element' => 'i', 'from' => 1, 'from_closed' => false,
                 'to' => null], ['i' => null], false],
+            'bars pass' => ['bar_heights', ['element' => 'b', 'heights' => [1, 'k', 0]], ['b' => [1.2, 3, 0]], true],
+            'bars fail' => ['bar_heights', ['element' => 'b', 'heights' => [1, 3, 0]], ['b' => [1, 3, 1]], false],
+            'bars one bar' => ['bar_heights', ['element' => 'b', 'heights' => [null, 3, null]], ['b' => [9, 3, 9]], true],
+            'bars unanswered' => ['bar_heights', ['element' => 'b', 'heights' => [null, 3, null]], ['b' => null], false],
+            'bars total' => ['expression', ['expr' => 'b_total == 10 && b_y1 > b_y0'], ['b' => [2, 5, 3]], true],
             'expression precedence' => ['expression', ['expr' => 'a_x + a_y > 2 && a_x != 0'], ['a' => [2, 1]], true],
         ];
     }
@@ -143,6 +149,9 @@ final class rule_test extends \advanced_testcase {
             'interval closedness missing' => ['interval_matches', ['element' => 'i', 'from' => 1, 'to' => 2, 'to_closed' => true]],
             'interval both infinite' => ['interval_matches', ['element' => 'i', 'from' => null, 'to' => null]],
             'value_at on a set' => ['value_at', ['element' => 's', 'value' => 1]],
+            'bar heights wrong count' => ['bar_heights', ['element' => 'b', 'heights' => [1, 2]]],
+            'bar heights all skipped' => ['bar_heights', ['element' => 'b', 'heights' => [null, null, null]]],
+            'bar heights on a point' => ['bar_heights', ['element' => 'a', 'heights' => [1]]],
         ];
     }
 
@@ -177,6 +186,11 @@ final class rule_test extends \advanced_testcase {
             'unknown shape' => [['kind' => 'point', 'id' => 'a', 'shape' => 'hexagon']],
             'unknown colour' => [['kind' => 'fixedpoint', 'id' => 'q', 'at' => [1, 1], 'colour' => 'pink']],
             'unknown size' => [['kind' => 'line', 'id' => 'l', 'size' => 'huge']],
+            'bars no categories' => [['kind' => 'bars', 'id' => 'b', 'categories' => []]],
+            'bars blank category' => [['kind' => 'bars', 'id' => 'b', 'categories' => ['A', ' ']]],
+            'bars short answer' => [['kind' => 'bars', 'id' => 'b', 'categories' => ['A', 'B'], 'answer' => [1]]],
+            'bars fixed out of range' => [['kind' => 'bars', 'id' => 'b', 'categories' => ['A', 'B'], 'fixed' => [2]]],
+            'bars all fixed' => [['kind' => 'bars', 'id' => 'b', 'categories' => ['A', 'B'], 'fixed' => [0, 1]]],
         ];
     }
 
@@ -206,6 +220,28 @@ final class rule_test extends \advanced_testcase {
         $ray = interval::to_value([[1, 'closed'], [9, 'inf']]);
         $this->assertSame('I [1, ∞)', $element->summarise($ray));
         $this->assertSame(['i_loc' => 1, 'i_hic' => 0, 'i_lo' => 1], $element->expression_vars($ray));
+    }
+
+    public function test_bars_element(): void {
+        $element = element::create(['kind' => 'bars', 'id' => 'b', 'label' => 'Pets', 'categories' => ['Cat', 'Dog', 'Fish'],
+            'start' => [4, 0, 0], 'fixed' => [0], 'answer' => [1, 'k', 2]]);
+        $ev = new evaluator(['k' => 6]);
+        // Fixed bars have no field, and always count at their start height.
+        $this->assertSame(['b_y1', 'b_y2'], array_keys($element->response_fields()));
+        $value = $element->model_value($ev);
+        $this->assertSame([4.0, 6.0, 2.0], $value);
+        $this->assertSame(['b_y1' => '6', 'b_y2' => '2'], $element->to_response($value));
+        $this->assertSame($value, $element->read($element->to_response($value), $ev));
+        // No answer until a bar is set; then untouched bars count at their start height.
+        $this->assertNull($element->read([], $ev));
+        $this->assertSame([4.0, 3.0, 0.0], $element->read(['b_y1' => '3'], $ev));
+        $this->assertSame('Pets: Cat 4, Dog 6, Fish 2', $element->summarise($value));
+        $this->assertSame(['b_total' => 12.0, 'b_y0' => 4.0, 'b_y1' => 6.0, 'b_y2' => 2.0], $element->expression_vars($value));
+        $data = $element->export_for_js($ev, \qtype_graph\local\board::normalise(['type' => 'bar']));
+        $this->assertSame(
+            [['Cat', 'Dog', 'Fish'], [4.0, 0.0, 0.0], [0], false],
+            [$data['categories'], $data['start'], $data['fixed'], $data['touching']]
+        );
     }
 
     public function test_look_is_exported(): void {

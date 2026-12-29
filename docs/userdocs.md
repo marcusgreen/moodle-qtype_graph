@@ -7,9 +7,9 @@ y = 2x − 3" or "this line has slope 2". Any answer that meets the rules scores
 not just one position you had in mind. Questions can have **random variants**,
 so each student can get different numbers.
 
-> Status: alpha (version 0.1). Two boards are available: the cartesian
-> (x, y) board and the number line. Bar charts, statistics boards and more are
-> planned; see [PLAN.md](../PLAN.md).
+> Status: alpha (version 0.1). Three boards are available: the cartesian
+> (x, y) board, the number line and the bar chart. Statistics boards and more
+> are planned; see [PLAN.md](../PLAN.md).
 
 ## Contents
 
@@ -17,6 +17,7 @@ so each student can get different numbers.
 - [Creating a question](#creating-a-question)
   - [Board settings](#board-settings)
   - [Number lines](#number-lines)
+  - [Bar charts](#bar-charts)
   - [The board editor](#the-board-editor)
   - [Marking rules](#marking-rules)
   - [Variables and variants](#variables-and-variants)
@@ -85,7 +86,7 @@ sections.
 
 | Setting | Meaning |
 |---------|---------|
-| Board type | **Cartesian (x, y)** or **Number line** (see [Number lines](#number-lines)). |
+| Board type | **Cartesian (x, y)**, **Number line** (see [Number lines](#number-lines)) or **Bar chart** (see [Bar charts](#bar-charts)). |
 | x/y minimum, maximum | The range shown. |
 | x/y grid step | Spacing of grid lines and axis numbers. |
 | Snap step | Points snap to multiples of this. 0 turns snapping off. Also sets the default marking tolerance (half the snap step). |
@@ -134,6 +135,44 @@ questions in one step.
 
 ![An interval in the editor's Answer mode, with its suggested rule](images/numberline-editor.png)
 
+### Bar charts
+
+Choose **Bar chart** as the board type for frequencies and other counts by
+category. The editor makes one set of bars straight away, with four
+categories A–D to rename. A bar chart has exactly this one bars element and
+nothing else.
+
+![A bar chart question: Cat is given, students set Dog and Fish](images/barchart-student.png)
+
+- **Categories** are set in the bars' properties, one per line, left to
+  right. Adding or removing a category keeps the other bars' heights.
+- The **y** settings (minimum, maximum, grid step), the **snap step** and the
+  axis labels apply to the bar heights. The x settings are not used.
+- Students **drag the top of each bar**, or Tab to it and use the up and
+  down arrows. The height is shown above every bar.
+- **Fixed bars** are given to students: tick them under the bars'
+  properties and set their height in Start mode. Students cannot move them,
+  and in the coordinate table their height is shown as text. "Complete the
+  bar chart" questions use this.
+- **Bars touch (histogram)** draws the bars without gaps.
+- Under the chart the coordinate table has a **Value** box for each bar
+  students can move, so the question can be answered by typing.
+
+Marking rule for bar charts:
+
+| Rule | Met when |
+|------|----------|
+| Bars have heights | each bar it lists is at its height (within the tolerance). Bars left as `null` are not checked, so one rule per bar gives credit bar by bar. |
+
+In Answer mode drag the bars to the right heights, then **Suggest marking
+rules** offers one rule per bar (recommended, so partly right charts get
+partial marks) or one rule for all of them. In interactive mode **Try
+again** clears only the wrong bars. Expression rules can use `b_y0`,
+`b_y1`, … and `b_total`, e.g. `b_total == 30`. The templates **Draw a bar
+chart** and **Complete a bar chart** set up bar chart questions in one step.
+
+![The bars in the editor's Answer mode, with suggested rules](images/barchart-editor.png)
+
 ### The board editor
 
 The **Board editor** lets you build the question by doing on the board what
@@ -179,6 +218,8 @@ You then change it to suit your question:
 |----------|-----------|
 | Mark a number | put a point on a number line at a value |
 | Show an inequality | show −2 < x ≤ 3 on a number line |
+| Draw a bar chart | set four bars from a table of data |
+| Complete a bar chart | two bars given, students add the rest |
 | Plot a line | place two points anywhere on y = 2x − 3 |
 | Draw a line | drag a line onto y = 2x + 1 |
 | Mark the roots | mark where y = x² − 4 crosses the x-axis |

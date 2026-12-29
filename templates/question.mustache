@@ -28,7 +28,8 @@
     * config - JSON board config for the script
     * readonly - whether inputs are read only
     * elements - interactive elements, each with label, rows[] and optional count;
-      oned (number line: rows have x and a hidden y) and hasends (intervals: rows have an end type)
+      oned (number line: rows have x and a hidden y) and hasends (intervals: rows have an end type);
+      bar charts set oned and give rows a value (a bar height field) or fixedvalue (text)
 
     Example context (json):
     {
@@ -88,6 +89,12 @@
                                    id="{{id}}" {{^readonly}}name="{{name}}"{{/readonly}} value="{{value}}" data-field="{{field}}"
                                    aria-label="{{label}} y" {{#readonly}}readonly{{/readonly}}></td>
                         {{/y}}
+                        {{#value}}
+                        <td><input type="text" inputmode="decimal" size="6" class="form-control form-control-sm"
+                                   id="{{id}}" {{^readonly}}name="{{name}}"{{/readonly}} value="{{value}}" data-field="{{field}}"
+                                   aria-label="{{label}}" {{#readonly}}readonly{{/readonly}}></td>
+                        {{/value}}
+                        {{#fixedvalue}}<td>{{.}}</td>{{/fixedvalue}}
                         {{#end}}
                         <td><select class="form-select form-select-sm custom-select" id="{{id}}"
                                     {{^readonly}}name="{{name}}"{{/readonly}} data-field="{{field}}"
