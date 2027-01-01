@@ -14,6 +14,36 @@ Status: **alpha (phase 1 scaffold)**. See [PLAN.md](PLAN.md) for the roadmap.
 
 Moodle 5.2 or later.
 
+## Installation
+
+### With Composer
+
+For sites managed with Composer, such as those made with
+[moodle/seed](https://github.com/moodle/seed). From the directory holding the
+site's `composer.json`:
+
+```
+composer config repositories.qtype_graph vcs https://github.com/marcusgreen/moodle-qtype_graph
+composer require marcusgreen/moodle-qtype_graph:dev-main
+```
+
+[moodle/composer-installer](https://github.com/moodle/composer-installer), which
+the seed project includes, puts the plugin in `public/question/type/graph`
+inside the Moodle directory. The `composer config` line is needed because the
+plugin is not on Packagist yet. Use a current version of Composer: the installer
+fails on old ones such as 2.2.
+
+### With git
+
+From the Moodle root directory:
+
+```
+git clone https://github.com/marcusgreen/moodle-qtype_graph.git public/question/type/graph
+```
+
+Either way, then visit **Site administration > Notifications**, or run
+`php admin/cli/upgrade.php` from the Moodle root directory.
+
 ## Authoring
 
 Questions are built on a **board editor** in the edit form: choose a tool and

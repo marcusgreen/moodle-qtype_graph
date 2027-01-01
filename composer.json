@@ -1,0 +1,22 @@
+{
+    "name": "marcusgreen/moodle-qtype_graph",
+    "description": "Moodle question type: students drag points, lines and bars on a graph, marked by flexible rules",
+    "type": "moodle-qtype",
+    "license": "GPL-3.0-or-later",
+    "homepage": "https://github.com/marcusgreen/moodle-qtype_graph",
+    "authors": [
+        {
+            "name": "Marcus Green"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/marcusgreen/moodle-qtype_graph/issues",
+        "source": "https://github.com/marcusgreen/moodle-qtype_graph"
+    },
+    "require": {
+        "moodle/lms": "^5.2"
+    },
+    "extra": {
+        "installer-name": "graph"
+    }
+}
